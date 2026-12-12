@@ -1,14 +1,16 @@
 """CLI runner for the Counterfactual Spatial Grounding & Robustness Benchmark.
 
 Examples:
-  # Instant local CPU verification + spatial-rerank ablation on synthetic quarry scenes:
+  # Instant local CPU verification + cached single-pass spatial ablation:
   python scripts/run_benchmark.py --backend mock --ablation-compare --output-dir outputs/mock_ablation
 
-  # Full Colab GPU run with Grounding DINO + SAM 2.1 + Depth Anything V2:
-  python scripts/run_benchmark.py --backend grounding_dino --ablation-compare --output-dir outputs/gdino_sam2
+  # Full Colab GPU run on N=100 RefCOCO pairs (single-pass cached Raw vs + Spatial Rerank):
+  python scripts/run_benchmark.py --backend grounding_dino --refcoco --num-samples 100 \\
+      --ablation-compare --candidate-threshold 0.12 --output-dir outputs/refcoco_100
 
-  # Evaluate on your own quarry simulator frames via JSONL manifest:
-  python scripts/run_benchmark.py --backend grounding_dino --manifest data/quarry_sim/manifest.jsonl
+  # Evaluate dual-mode 3D error (Oracle RGB-D vs Monocular DepthAnythingV2) on MuJoCo frames:
+  python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_quarry/manifest.jsonl \\
+      --ablation-compare --depth-mode monocular_rgb --output-dir outputs/mujoco_3d
 """
 
 from __future__ import annotations
@@ -17,7 +19,6 @@ import argparse
 import sys
 from pathlib import Path
 
-# Allow running directly without editable install
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
@@ -31,7 +32,7 @@ from ovg.datasets import (
 )
 from ovg.depth import DepthAnythingV2Estimator, SyntheticPlanarDepthEstimator
 from ovg.detectors import GroundingDINODetector, RFDETRDetector, SpatialColorMockDetector
-from ovg.pipeline import OpenVocabGroundingPipeline
+from ovg.pipeline import DepthMode, OpenVocabGroundingPipeline
 from ovg.segmenters import LocalContrastSegmenter, SAM2Segmenter
 
 
@@ -42,11 +43,11 @@ def build_pipeline(
     sam_model: str,
     depth_model: str | None,
     box_threshold: float,
+    candidate_threshold: float,
     point_strategy: str,
+    depth_mode: DepthMode,
 ) -> OpenVocabGroundingPipeline:
     if backend == "mock":
-        # When running the mock ablation, make the raw detector spatially blind so the
-        # counterfactual collapse -> spatial recovery contrast is directly observable.
         detector = SpatialColorMockDetector(ignore_spatial=True)
         segmenter = LocalContrastSegmenter()
         depth_est = SyntheticPlanarDepthEstimator()
@@ -76,82 +77,99 @@ def build_pipeline(
         use_spatial_rerank=use_spatial_rerank,
         point_strategy=point_strategy,
         box_threshold=box_threshold,
+        candidate_threshold=candidate_threshold,
+        depth_mode=depth_mode,
     )
+
+
+def _fmt(val: float | None, spec: str = ".3f", fallback: str = "N/A") -> str:
+    return fallback if val is None else format(val, spec)
 
 
 def print_summary_table(title: str, report: dict) -> None:
     print(f"\n=== {title} ===")
     header = (
-        f"{'Condition':<20} {'CSA':>7} {'BoxIoU':>8} {'MaskIoU':>8} "
-        f"{'CtrErr(px)':>11} {'3DErr(m)':>9} {'Lat(ms)':>9}  Failure Modes"
+        f"{'Condition':<18} {'CSA':>7} {'BoxIoU':>7} {'MaskIoU':>7} "
+        f"{'Ctr(px)':>8} {'Oracle3D':>9} {'Mono3D':>8} {'MonoAln':>8} "
+        f"{'AbsRel':>7} {'Trig%':>7} {'Lat(ms)':>8}  Failure Modes"
     )
     print(header)
     print("-" * len(header))
     for cond, stats in report["summary_by_condition"].items():
-        csa = f"{stats['counterfactual_switch_acc']:.2%}"
-        biou = f"{stats['mean_box_iou']:.3f}" if stats["mean_box_iou"] is not None else "   N/A"
-        miou = f"{stats['mean_mask_iou']:.3f}" if stats["mean_mask_iou"] is not None else "   N/A"
-        cerr = (
-            f"{stats['mean_center_err_px']:.1f}"
-            if stats["mean_center_err_px"] is not None
-            else "N/A"
-        )
-        werr = (
-            f"{stats['mean_waypoint_err_m']:.3f}"
-            if stats["mean_waypoint_err_m"] is not None
-            else "N/A"
-        )
-        lat = f"{stats['mean_latency_ms']:.1f}" if stats["mean_latency_ms"] is not None else "N/A"
         print(
-            f"{cond:<20} {csa:>7} {biou:>8} {miou:>8} {cerr:>11} {werr:>9} {lat:>9}  "
+            f"{cond:<18} "
+            f"{stats['counterfactual_switch_acc']:>6.1%} "
+            f"{_fmt(stats.get('mean_box_iou')):>7} "
+            f"{_fmt(stats.get('mean_mask_iou')):>7} "
+            f"{_fmt(stats.get('mean_center_err_px'), '.1f'):>8} "
+            f"{_fmt(stats.get('mean_waypoint_err_oracle_rgbd_m')):>9} "
+            f"{_fmt(stats.get('mean_waypoint_err_mono_rgb_m')):>8} "
+            f"{_fmt(stats.get('mean_waypoint_err_mono_aligned_m')):>8} "
+            f"{_fmt(stats.get('mean_depth_abs_rel')):>7} "
+            f"{stats.get('rerank_pair_trigger_rate', 0.0):>6.1%} "
+            f"{_fmt(stats.get('mean_latency_ms'), '.1f'):>8}  "
             f"{stats['failure_modes']}"
         )
-    overall = report["overall"]
+    ov = report["overall"]
     print(
-        f"OVERALL ({overall['num_pairs']} pairs): CSA={overall['counterfactual_switch_acc']:.2%}, "
-        f"BoxIoU={overall['mean_box_iou']}, MaskIoU={overall['mean_mask_iou']}, "
-        f"3DErr={overall['mean_waypoint_err_m']}m"
+        f"OVERALL ({ov['num_pairs']} pairs): CSA={ov['counterfactual_switch_acc']:.2%}, "
+        f"BoxIoU={_fmt(ov.get('mean_box_iou'))}, MaskIoU={_fmt(ov.get('mean_mask_iou'))}, "
+        f"Oracle3D={_fmt(ov.get('mean_waypoint_err_oracle_rgbd_m'))}m, "
+        f"Mono3D={_fmt(ov.get('mean_waypoint_err_mono_rgb_m'))}m, "
+        f"MonoAligned={_fmt(ov.get('mean_waypoint_err_mono_aligned_m'))}m, "
+        f"AbsRel={_fmt(ov.get('mean_depth_abs_rel'))}, "
+        f"RerankPairTrig={ov.get('rerank_pair_trigger_rate', 0.0):.1%}"
     )
+    if report.get("summary_by_subset"):
+        for sub_name, sub_stats in report["summary_by_subset"].items():
+            print(
+                f"  Subset [{sub_name}] ({sub_stats['num_pairs']} pairs): "
+                f"CSA={sub_stats['counterfactual_switch_acc']:.2%}, "
+                f"BoxIoU={_fmt(sub_stats.get('mean_box_iou'))}, "
+                f"RerankPairTrig={sub_stats.get('rerank_pair_trigger_rate', 0.0):.1%}, "
+                f"Modes={sub_stats['failure_modes']}"
+            )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Run the Open-Vocabulary Counterfactual Spatial Grounding Benchmark."
     )
-    parser.add_argument(
-        "--backend",
-        choices=["mock", "grounding_dino", "rfdetr"],
-        default="mock",
-        help="Detection/segmentation backend.",
-    )
+    parser.add_argument("--backend", choices=["mock", "grounding_dino", "rfdetr"], default="mock")
     parser.add_argument("--gdino-model", default="IDEA-Research/grounding-dino-base")
     parser.add_argument("--sam-model", default="facebook/sam2.1-hiera-small")
     parser.add_argument(
         "--depth-model",
         default="depth-anything/Depth-Anything-V2-Metric-Outdoor-Base-hf",
-        help="HF Depth Anything V2 model ID (pass empty string to use ground-truth/planar depth).",
+        help="HF Depth Anything V2 model ID (empty string uses planar fallback).",
+    )
+    parser.add_argument(
+        "--depth-mode",
+        choices=["monocular_rgb", "oracle_rgbd", "auto"],
+        default="monocular_rgb",
+        help="Primary 3D projection depth mode (benchmark always logs both Oracle & Mono when available).",
     )
     parser.add_argument("--manifest", type=str, default=None, help="Path to custom JSONL manifest.")
-    parser.add_argument(
-        "--refcoco", action="store_true", help="Evaluate on HuggingFace RefCOCO counterfactual pairs."
-    )
+    parser.add_argument("--refcoco", action="store_true", help="Evaluate on lmms-lab/RefCOCO pairs.")
     parser.add_argument("--num-samples", type=int, default=12)
+    parser.add_argument("--min-explicit-spatial", type=int, default=0)
     parser.add_argument("--severity", type=int, choices=[1, 2, 3], default=2)
-    parser.add_argument("--box-threshold", type=float, default=0.25)
+    parser.add_argument("--box-threshold", type=float, default=0.22)
+    parser.add_argument("--candidate-threshold", type=float, default=0.12)
     parser.add_argument("--point-strategy", choices=["interior", "centroid"], default="interior")
     parser.add_argument("--spatial-rerank", action="store_true")
-    parser.add_argument(
-        "--ablation-compare",
-        action="store_true",
-        help="Run both raw (spatial_rerank=False) and reranked (spatial_rerank=True) pipelines.",
-    )
+    parser.add_argument("--ablation-compare", action="store_true")
+    parser.add_argument("--warmup-iters", type=int, default=2)
     parser.add_argument("--output-dir", type=str, default="outputs/benchmark")
     args = parser.parse_args()
 
     if args.manifest:
         samples = load_jsonl_counterfactual_dataset(args.manifest)
     elif args.refcoco:
-        samples = load_refcoco_counterfactual_pairs(max_samples=args.num_samples)
+        samples = load_refcoco_counterfactual_pairs(
+            max_samples=args.num_samples,
+            min_explicit_spatial=args.min_explicit_spatial,
+        )
     else:
         samples = generate_synthetic_quarry_benchmark(num_samples=args.num_samples, seed=42)
 
@@ -160,41 +178,49 @@ def main() -> None:
         BenchmarkCondition("gaussian_blur", args.severity),
         BenchmarkCondition("low_light", args.severity),
         BenchmarkCondition("glare_dust", args.severity),
-        BenchmarkCondition("occlusion", args.severity),
     ]
+    if not args.refcoco:
+        conditions.append(BenchmarkCondition("occlusion", args.severity))
 
     depth_model = args.depth_model.strip() or None
     out_root = Path(args.output_dir)
 
+    pipe = build_pipeline(
+        backend=args.backend,
+        use_spatial_rerank=args.spatial_rerank,
+        gdino_model=args.gdino_model,
+        sam_model=args.sam_model,
+        depth_model=depth_model,
+        box_threshold=args.box_threshold,
+        candidate_threshold=args.candidate_threshold,
+        point_strategy=args.point_strategy,
+        depth_mode=args.depth_mode,
+    )
+    runner = CounterfactualBenchmarkRunner(pipe)
+
     if args.ablation_compare:
-        for flag, tag in [(False, "raw_detector"), (True, "spatial_reranked")]:
-            pipe = build_pipeline(
-                backend=args.backend,
-                use_spatial_rerank=flag,
-                gdino_model=args.gdino_model,
-                sam_model=args.sam_model,
-                depth_model=depth_model,
-                box_threshold=args.box_threshold,
-                point_strategy=args.point_strategy,
-            )
-            runner = CounterfactualBenchmarkRunner(pipe)
-            report = runner.run(samples, conditions=conditions, output_dir=out_root / tag)
-            print_summary_table(f"{args.backend} | {tag}", report)
-    else:
-        pipe = build_pipeline(
-            backend=args.backend,
-            use_spatial_rerank=args.spatial_rerank,
-            gdino_model=args.gdino_model,
-            sam_model=args.sam_model,
-            depth_model=depth_model,
+        res = runner.run_cached_spatial_ablation(
+            samples=samples,
+            conditions=conditions,
+            output_dir=out_root,
+            candidate_threshold=args.candidate_threshold,
             box_threshold=args.box_threshold,
-            point_strategy=args.point_strategy,
+            depth_mode=args.depth_mode,
+            run_depth=not args.refcoco,
+            warmup_iters=args.warmup_iters,
         )
-        runner = CounterfactualBenchmarkRunner(pipe)
-        report = runner.run(samples, conditions=conditions, output_dir=out_root)
-        print_summary_table(
-            f"{args.backend} (spatial_rerank={args.spatial_rerank})", report
+        print_summary_table(f"{args.backend} | raw_detector", res["raw"])
+        print_summary_table(f"{args.backend} | spatial_reranked", res["spatial"])
+        print("\nAblation Delta:", res["ablation_comparison"])
+    else:
+        report = runner.run(
+            samples=samples,
+            conditions=conditions,
+            output_dir=out_root,
+            depth_mode=args.depth_mode,
+            warmup_iters=args.warmup_iters,
         )
+        print_summary_table(f"{args.backend} (spatial_rerank={args.spatial_rerank})", report)
 
     print(f"\nSaved JSON, CSV, charts & visual overlays to: {out_root.resolve()}")
 

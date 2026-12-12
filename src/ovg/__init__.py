@@ -19,6 +19,8 @@ from ovg.detectors import (
     RFDETRDetector,
     SpatialColorMockDetector,
     apply_spatial_reranking,
+    has_explicit_spatial_cue,
+    parse_spatial_cues,
 )
 from ovg.pipeline import OpenVocabGroundingPipeline
 from ovg.segmenters import BaseSegmenter, LocalContrastSegmenter, SAM2Segmenter

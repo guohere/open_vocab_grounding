@@ -322,16 +322,28 @@ def load_jsonl_counterfactual_dataset(manifest_path: str | Path) -> list[Counter
     return samples
 
 
+def classify_prompt_pair_subset(prompt_a: str, prompt_b: str) -> str:
+    """Tag a counterfactual pair as 'explicit_spatial' vs 'general_relational'."""
+    from ovg.detectors import has_explicit_spatial_cue
+
+    if has_explicit_spatial_cue(prompt_a) or has_explicit_spatial_cue(prompt_b):
+        return "explicit_spatial"
+    return "general_relational"
+
+
 def load_refcoco_counterfactual_pairs(
     dataset_name: str = "lmms-lab/RefCOCO",
     split: str = "val",
-    max_samples: int = 20,
+    max_samples: int = 100,
+    min_explicit_spatial: int = 0,
+    max_scan_rows: int = 5000,
 ) -> list[CounterfactualSample]:
     """Build real-world counterfactual pairs from a HuggingFace Parquet RefCOCO dataset.
 
     Groups annotations sharing the same image and picks two distinct non-overlapping
-    referring expressions (A vs B) on the exact same natural photograph!
-    Intended for Google Colab / GPU environments with `datasets` installed.
+    referring expressions (A vs B) on the exact same natural photograph.
+    Each sample's `notes` field is tagged with `subset=explicit_spatial` or
+    `subset=general_relational` for stratified evaluation.
     """
     try:
         from datasets import load_dataset  # type: ignore[import-not-found]
@@ -342,11 +354,11 @@ def load_refcoco_counterfactual_pairs(
 
     ds = load_dataset(dataset_name, split=split, streaming=True)
     grouped: dict[str, list[dict[str, Any]]] = {}
-    samples: list[CounterfactualSample] = []
+    spatial_samples: list[CounterfactualSample] = []
+    general_samples: list[CounterfactualSample] = []
 
     def _to_box(raw_box: list[float], img_w: int, img_h: int) -> BoundingBox:
         b = [float(v) for v in raw_box]
-        # Handle normalized [0, 1] boxes or COCO [x, y, w, h] pixel boxes
         if max(b) <= 1.05:
             x1, y1, x2, y2 = b[0] * img_w, b[1] * img_h, b[2] * img_w, b[3] * img_h
             return BoundingBox(min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)).clip(img_w, img_h)
@@ -364,49 +376,76 @@ def load_refcoco_counterfactual_pairs(
                 return val.strip()
         return ""
 
-    for row in ds:
+    seen_images: set[str] = set()
+    for row_idx, row in enumerate(ds):
+        if row_idx >= max_scan_rows:
+            break
         img = row.get("image")
         img_id = str(row.get("image_id") or row.get("file_name") or row.get("coco_url") or "")
-        if not img_id or img is None:
+        if not img_id or img is None or img_id in seen_images:
             continue
         grouped.setdefault(img_id, []).append(row)
         if len(grouped[img_id]) < 2:
             continue
 
-        r1, r2 = grouped[img_id][0], grouped[img_id][1]
-        b1_raw = r1.get("bbox")
-        b2_raw = r2.get("bbox")
-        if not b1_raw or not b2_raw:
-            continue
-
+        # Find first non-overlapping pair among annotations accumulated for this image
+        rows_for_img = grouped[img_id]
+        found_pair = None
         rgb = img.convert("RGB")
-        box_a = _to_box(b1_raw, rgb.width, rgb.height)
-        box_b = _to_box(b2_raw, rgb.width, rgb.height)
-        # Skip duplicate annotations pointing to the same box
-        inter_x = max(0.0, min(box_a.x2, box_b.x2) - max(box_a.x1, box_b.x1))
-        inter_y = max(0.0, min(box_a.y2, box_b.y2) - max(box_a.y1, box_b.y1))
-        inter = inter_x * inter_y
-        union = box_a.area + box_b.area - inter
-        if union > 0 and (inter / union) > 0.35:
+        for i in range(len(rows_for_img)):
+            for j in range(i + 1, len(rows_for_img)):
+                r1, r2 = rows_for_img[i], rows_for_img[j]
+                b1_raw, b2_raw = r1.get("bbox"), r2.get("bbox")
+                if not b1_raw or not b2_raw:
+                    continue
+                box_a = _to_box(b1_raw, rgb.width, rgb.height)
+                box_b = _to_box(b2_raw, rgb.width, rgb.height)
+                if box_a.area < 100 or box_b.area < 100:
+                    continue
+                ix = max(0.0, min(box_a.x2, box_b.x2) - max(box_a.x1, box_b.x1))
+                iy = max(0.0, min(box_a.y2, box_b.y2) - max(box_a.y1, box_b.y1))
+                inter = ix * iy
+                union = box_a.area + box_b.area - inter
+                if union > 0 and (inter / union) > 0.30:
+                    continue
+                pa, pb = _extract_caption(r1), _extract_caption(r2)
+                if not pa or not pb or pa.lower() == pb.lower():
+                    continue
+                found_pair = (pa, box_a, pb, box_b)
+                break
+            if found_pair is not None:
+                break
+
+        if found_pair is None:
             continue
 
-        prompt_a = _extract_caption(r1)
-        prompt_b = _extract_caption(r2)
-        if not prompt_a or not prompt_b or prompt_a.lower() == prompt_b.lower():
-            continue
-
-        samples.append(
-            CounterfactualSample(
-                sample_id=f"refcoco_{img_id}",
-                image=rgb,
-                target_a=GroundTruthTarget(prompt=prompt_a, box=box_a),
-                target_b=GroundTruthTarget(prompt=prompt_b, box=box_b),
-                intrinsics=CameraIntrinsics.from_fov(rgb.width, rgb.height),
-                domain="refcoco_natural",
-            )
+        pa, box_a, pb, box_b = found_pair
+        subset = classify_prompt_pair_subset(pa, pb)
+        sample = CounterfactualSample(
+            sample_id=f"refcoco_{img_id}",
+            image=rgb,
+            target_a=GroundTruthTarget(prompt=pa, box=box_a),
+            target_b=GroundTruthTarget(prompt=pb, box=box_b),
+            intrinsics=CameraIntrinsics.from_fov(rgb.width, rgb.height),
+            domain="refcoco_natural",
+            notes=subset,
         )
+        seen_images.add(img_id)
         grouped.pop(img_id, None)
-        if len(samples) >= max_samples:
+
+        if subset == "explicit_spatial":
+            spatial_samples.append(sample)
+        else:
+            general_samples.append(sample)
+
+        total = len(spatial_samples) + len(general_samples)
+        if total >= max_samples and len(spatial_samples) >= min_explicit_spatial:
             break
 
-    return samples
+    # Prioritize explicit_spatial up to min_explicit_spatial, then fill to max_samples
+    if min_explicit_spatial > 0:
+        selected = spatial_samples[:max_samples]
+        remaining = max(0, max_samples - len(selected))
+        selected.extend(general_samples[:remaining])
+        return selected
+    return (spatial_samples + general_samples)[:max_samples]

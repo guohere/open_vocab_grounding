@@ -53,7 +53,9 @@ class TestPipelineAndBenchmark(unittest.TestCase):
         # With spatial reranking enabled, clean CSA should jump substantially (>= 0.90)
         self.assertGreaterEqual(csa_spa, 0.90)
         self.assertGreater(csa_spa, csa_raw)
-        self.assertLess(spa_rep["overall"]["mean_waypoint_err_m"], 0.25)
+        # Oracle RGB-D mode isolates 2D mask/bridge error (< 0.25m); Monocular mode is also tracked
+        self.assertLess(spa_rep["overall"]["mean_waypoint_err_oracle_rgbd_m"], 0.25)
+        self.assertIsNotNone(spa_rep["overall"]["mean_waypoint_err_mono_rgb_m"])
 
     def test_benchmark_exports_all_artifacts(self) -> None:
         samples = generate_synthetic_quarry_benchmark(num_samples=4, seed=7)
@@ -80,6 +82,70 @@ class TestPipelineAndBenchmark(unittest.TestCase):
             self.assertTrue((out_dir / "robustness_chart.png").exists())
             visuals = list((out_dir / "visuals").glob("*.png"))
             self.assertEqual(len(visuals), len(conds))
+
+    def test_cached_single_pass_ablation_and_dual_3d_metrics(self) -> None:
+        """Verify cached ablation runs detector ONCE per prompt, separates Oracle vs Mono 3D,
+        and logs accurate rerank_trigger_rate & rerank_helped_pairs."""
+        samples = generate_synthetic_quarry_benchmark(num_samples=6, seed=42)
+
+        class CountingDetector(SpatialColorMockDetector):
+            def __init__(self) -> None:
+                super().__init__(ignore_spatial=True)
+                self.calls = 0
+
+            def detect(self, image, prompt, box_threshold=0.25, text_threshold=0.20):
+                self.calls += 1
+                return super().detect(image, prompt, box_threshold, text_threshold)
+
+        # Synthetic monocular depth estimator with deliberate +1.5m bias vs GT depth
+        class BiasedMonoDepth(SyntheticPlanarDepthEstimator):
+            def estimate(self, image):
+                return super().estimate(image) + 1.5
+
+        det = CountingDetector()
+        pipe = OpenVocabGroundingPipeline(
+            detector=det,
+            segmenter=LocalContrastSegmenter(),
+            depth_estimator=BiasedMonoDepth(),
+            use_spatial_rerank=True,
+            spatial_weight=0.35,
+            box_threshold=0.25,
+            candidate_threshold=0.12,
+            depth_mode="monocular_rgb",
+        )
+        pipe.warmup(samples[0].image, samples[0].target_a.prompt, num_iters=1)
+        det.calls = 0
+
+        res = CounterfactualBenchmarkRunner(pipe).run_cached_spatial_ablation(
+            samples=samples,
+            conditions=[BenchmarkCondition("clean", 0)],
+            candidate_threshold=0.12,
+            box_threshold=0.25,
+            depth_mode="monocular_rgb",
+            run_depth=True,
+            warmup_iters=0,
+        )
+
+        # Exactly 1 detector call per prompt (6 samples * 2 prompts = 12 calls, NOT 24!)
+        self.assertEqual(det.calls, 12)
+
+        raw_ov = res["raw"]["overall"]
+        spa_ov = res["spatial"]["overall"]
+        delta = res["ablation_comparison"]
+
+        # Spatial reranking must fire and help on identical-color L/R pairs
+        self.assertGreater(delta["rerank_changed_pairs"], 0)
+        self.assertGreater(delta["rerank_helped_pairs"], 0)
+        self.assertGreater(spa_ov["counterfactual_switch_acc"], raw_ov["counterfactual_switch_acc"])
+
+        # Dual-mode 3D error must clearly separate Oracle RGB-D (< 0.15m) vs biased Monocular (> 1.0m)
+        self.assertLess(spa_ov["mean_waypoint_err_oracle_rgbd_m"], 0.15)
+        self.assertGreater(spa_ov["mean_waypoint_err_mono_rgb_m"], 1.0)
+        self.assertLess(
+            spa_ov["mean_waypoint_err_mono_aligned_m"],
+            spa_ov["mean_waypoint_err_mono_rgb_m"],
+        )
+        self.assertGreater(spa_ov["mean_depth_abs_rel"], 0.25)
 
     def test_jsonl_custom_dataset_loader(self) -> None:
         samples = generate_synthetic_quarry_benchmark(num_samples=1, seed=11)

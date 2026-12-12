@@ -12,8 +12,19 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from ovg.corruptions import AVAILABLE_CORRUPTIONS, apply_corruption
-from ovg.detectors import apply_spatial_reranking, format_grounding_dino_prompt
-from ovg.metrics import box_iou, classify_counterfactual_outcome, mask_iou
+from ovg.detectors import (
+    apply_spatial_reranking,
+    format_grounding_dino_prompt,
+    has_explicit_spatial_cue,
+    parse_spatial_cues,
+)
+from ovg.metrics import (
+    box_iou,
+    classify_counterfactual_outcome,
+    depth_abs_rel,
+    mask_iou,
+    scale_align_depth_map,
+)
 from ovg.types import BoundingBox, Detection
 
 
@@ -72,6 +83,24 @@ class TestMetricsAndCorruptions(unittest.TestCase):
 
         res_right = apply_spatial_reranking([det_left, det_right], "the ore on the right", 640, 420)
         self.assertEqual(res_right[0].box, det_right.box)
+
+        # Verify word-boundary spatial cue parsing catches leading/informal RefCOCO phrases
+        self.assertEqual(parse_spatial_cues("left sandwich")["horizontal"], "left")
+        self.assertEqual(parse_spatial_cues("lady on right")["horizontal"], "right")
+        self.assertEqual(parse_spatial_cues("bottom box left dude")["vertical"], "bottom")
+        self.assertEqual(parse_spatial_cues("cat under sink")["vertical"], "bottom")
+        self.assertTrue(has_explicit_spatial_cue("left sandwich"))
+        self.assertFalse(has_explicit_spatial_cue("man in black coat"))
+
+    def test_depth_abs_rel_and_scale_alignment(self) -> None:
+        gt = np.full((40, 40), 4.0, dtype=np.float32)
+        pred_2x = np.full((40, 40), 8.0, dtype=np.float32)
+        mask = np.zeros((40, 40), dtype=bool)
+        mask[10:30, 10:30] = True
+
+        self.assertAlmostEqual(depth_abs_rel(pred_2x, gt, mask=mask), 1.0, places=5)
+        aligned = scale_align_depth_map(pred_2x, gt)
+        self.assertAlmostEqual(depth_abs_rel(aligned, gt, mask=mask), 0.0, places=5)
 
     def test_all_corruptions_reproducible_and_valid(self) -> None:
         rng = np.random.default_rng(0)

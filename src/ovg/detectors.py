@@ -35,30 +35,43 @@ def format_grounding_dino_prompt(prompt: str) -> str:
 
 
 def parse_spatial_cues(prompt: str) -> dict[str, str | None]:
-    """Extract simple directional/size cues from an English referring expression."""
+    """Extract directional/size cues from an English referring expression using word boundaries."""
     text = prompt.lower()
     horizontal: str | None = None
     vertical: str | None = None
     size_pref: str | None = None
 
-    if any(tok in text for tok in ("far left", "leftmost", "on the left", "left side", " left")):
+    has_left = bool(re.search(r"\b(left|leftmost)\b", text))
+    has_right = bool(re.search(r"\b(right|rightmost)\b", text))
+    has_center = bool(re.search(r"\b(middle|center|centered|centre)\b", text))
+    if has_left and not has_right:
         horizontal = "left"
-    elif any(tok in text for tok in ("far right", "rightmost", "on the right", "right side", " right")):
+    elif has_right and not has_left:
         horizontal = "right"
-    elif any(tok in text for tok in ("in the middle", "in the center", "centered")):
+    elif has_center and not has_left and not has_right:
         horizontal = "center"
 
-    if any(tok in text for tok in ("at the top", "upper", "topmost", "top side", "above")):
+    has_top = bool(re.search(r"\b(top|topmost|upper|above)\b", text))
+    has_bottom = bool(re.search(r"\b(bottom|bottommost|lower|below|under)\b", text))
+    if has_top and not has_bottom:
         vertical = "top"
-    elif any(tok in text for tok in ("at the bottom", "lower", "bottommost", "below")):
+    elif has_bottom and not has_top:
         vertical = "bottom"
 
-    if any(tok in text for tok in ("largest", "biggest", "large ")):
+    has_large = bool(re.search(r"\b(largest|biggest|large|big)\b", text))
+    has_small = bool(re.search(r"\b(smallest|tiniest|small|tiny|little)\b", text))
+    if has_large and not has_small:
         size_pref = "largest"
-    elif any(tok in text for tok in ("smallest", "tiniest", "small ")):
+    elif has_small and not has_large:
         size_pref = "smallest"
 
     return {"horizontal": horizontal, "vertical": vertical, "size": size_pref}
+
+
+def has_explicit_spatial_cue(prompt: str) -> bool:
+    """Return True if the prompt contains a parseable 2D spatial/size cue."""
+    cues = parse_spatial_cues(prompt)
+    return any(v is not None for v in cues.values())
 
 
 def apply_spatial_reranking(
