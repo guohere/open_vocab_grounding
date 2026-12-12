@@ -331,19 +331,39 @@ def classify_prompt_pair_subset(prompt_a: str, prompt_b: str) -> str:
     return "general_relational"
 
 
+def _extract_refcoco_image_id(row: dict[str, Any]) -> str:
+    """Normalize image grouping key across RefCOCO Hub schemas.
+
+    Note: `lmms-lab/RefCOCO` stores `file_name` with an annotation suffix like
+    `COCO_train2014_000000580957_4.jpg` (where `_4` is the instance/ref index),
+    so stripping trailing `_\\d+\\.ext` groups all referring expressions on the same image.
+    """
+    import re
+
+    raw = row.get("image_id") or row.get("coco_url") or row.get("file_name") or ""
+    if not raw:
+        return ""
+    s = str(raw).strip()
+    # Strip trailing `_<ann_idx>.<ext>` (e.g. COCO_train2014_000000580957_4.jpg -> COCO_train2014_000000580957)
+    s = re.sub(r"_\d+\.[a-zA-Z0-9]+$", "", s)
+    # Also strip bare image extension if present
+    s = re.sub(r"\.[a-zA-Z0-9]+$", "", s)
+    return s
+
+
 def load_refcoco_counterfactual_pairs(
     dataset_name: str = "lmms-lab/RefCOCO",
     split: str = "val",
     max_samples: int = 100,
     min_explicit_spatial: int = 0,
-    max_scan_rows: int = 5000,
+    max_scan_rows: int = 8000,
 ) -> list[CounterfactualSample]:
     """Build real-world counterfactual pairs from a HuggingFace Parquet RefCOCO dataset.
 
     Groups annotations sharing the same image and picks two distinct non-overlapping
     referring expressions (A vs B) on the exact same natural photograph.
-    Each sample's `notes` field is tagged with `subset=explicit_spatial` or
-    `subset=general_relational` for stratified evaluation.
+    Each sample's `notes` field is tagged with `explicit_spatial` or
+    `general_relational` for stratified evaluation.
     """
     try:
         from datasets import load_dataset  # type: ignore[import-not-found]
@@ -381,7 +401,7 @@ def load_refcoco_counterfactual_pairs(
         if row_idx >= max_scan_rows:
             break
         img = row.get("image")
-        img_id = str(row.get("image_id") or row.get("file_name") or row.get("coco_url") or "")
+        img_id = _extract_refcoco_image_id(row)
         if not img_id or img is None or img_id in seen_images:
             continue
         grouped.setdefault(img_id, []).append(row)

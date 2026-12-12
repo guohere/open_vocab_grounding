@@ -102,6 +102,22 @@ class TestMetricsAndCorruptions(unittest.TestCase):
         aligned = scale_align_depth_map(pred_2x, gt)
         self.assertAlmostEqual(depth_abs_rel(aligned, gt, mask=mask), 0.0, places=5)
 
+    def test_refcoco_image_id_normalization(self) -> None:
+        from ovg.datasets import _extract_refcoco_image_id
+
+        self.assertEqual(
+            _extract_refcoco_image_id({"file_name": "COCO_train2014_000000580957_4.jpg"}),
+            "COCO_train2014_000000580957",
+        )
+        self.assertEqual(
+            _extract_refcoco_image_id({"file_name": "COCO_train2014_000000580957_12.jpg"}),
+            "COCO_train2014_000000580957",
+        )
+        self.assertEqual(
+            _extract_refcoco_image_id({"image_id": 580957}),
+            "580957",
+        )
+
     def test_all_corruptions_reproducible_and_valid(self) -> None:
         rng = np.random.default_rng(0)
         img = Image.fromarray(rng.integers(40, 220, size=(120, 160, 3), dtype=np.uint8))
