@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-vocabulary-grounding"
+version = "0.1.0"
+description = "Open-Vocabulary Grounding, SAM 2.1 Segmentation, Counterfactual Spatial Benchmark & 3D VLA Waypoint Bridge"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "opencv-python-headless>=4.8",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "torch>=2.3",
+    "torchvision>=0.18",
+    "transformers>=4.51",
+    "accelerate>=0.33",
+    "timm>=1.0",
+    "datasets>=2.20",
+    "gradio>=5.0",
+]
+rfdetr = [
+    "rfdetr>=1.0",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,8 @@
+# Core local dependencies (CPU-friendly for local development, tests & synthetic benchmarks)
+numpy>=1.26
+pillow>=10.0
+scipy>=1.11
+matplotlib>=3.8
+opencv-python-headless>=4.8
+torch>=2.3
+transformers>=4.46
