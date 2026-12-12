@@ -323,11 +323,11 @@ def load_jsonl_counterfactual_dataset(manifest_path: str | Path) -> list[Counter
 
 
 def load_refcoco_counterfactual_pairs(
-    dataset_name: str = "jxu124/refcoco",
-    split: str = "validation",
+    dataset_name: str = "lmms-lab/RefCOCO",
+    split: str = "val",
     max_samples: int = 20,
 ) -> list[CounterfactualSample]:
-    """Build real-world counterfactual pairs from a HuggingFace RefCOCO/COCO dataset.
+    """Build real-world counterfactual pairs from a HuggingFace Parquet RefCOCO dataset.
 
     Groups annotations sharing the same image and picks two distinct non-overlapping
     referring expressions (A vs B) on the exact same natural photograph!
@@ -344,47 +344,64 @@ def load_refcoco_counterfactual_pairs(
     grouped: dict[str, list[dict[str, Any]]] = {}
     samples: list[CounterfactualSample] = []
 
+    def _to_box(raw_box: list[float], img_w: int, img_h: int) -> BoundingBox:
+        b = [float(v) for v in raw_box]
+        # Handle normalized [0, 1] boxes or COCO [x, y, w, h] pixel boxes
+        if max(b) <= 1.05:
+            x1, y1, x2, y2 = b[0] * img_w, b[1] * img_h, b[2] * img_w, b[3] * img_h
+            return BoundingBox(min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)).clip(img_w, img_h)
+        return BoundingBox(b[0], b[1], b[0] + b[2], b[1] + b[3]).clip(img_w, img_h)
+
+    def _extract_caption(rec: dict[str, Any]) -> str:
+        for key in ("answer", "raw_sentences", "sentences", "caption", "expression"):
+            val = rec.get(key)
+            if isinstance(val, list) and val:
+                first = val[0]
+                if isinstance(first, dict):
+                    return str(first.get("raw") or first.get("sent") or first)
+                return str(first)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        return ""
+
     for row in ds:
-        img_id = str(row.get("image_id", row.get("file_name", "")))
-        if not img_id or row.get("image") is None:
+        img = row.get("image")
+        img_id = str(row.get("image_id") or row.get("file_name") or row.get("coco_url") or "")
+        if not img_id or img is None:
             continue
         grouped.setdefault(img_id, []).append(row)
         if len(grouped[img_id]) < 2:
             continue
 
-        # Try pairing the first two non-overlapping instances in this image
         r1, r2 = grouped[img_id][0], grouped[img_id][1]
         b1_raw = r1.get("bbox")
         b2_raw = r2.get("bbox")
         if not b1_raw or not b2_raw:
             continue
-        # COCO bbox format is [x, y, w, h]
-        box_a = BoundingBox(b1_raw[0], b1_raw[1], b1_raw[0] + b1_raw[2], b1_raw[1] + b1_raw[3])
-        box_b = BoundingBox(b2_raw[0], b2_raw[1], b2_raw[0] + b2_raw[2], b2_raw[1] + b2_raw[3])
 
-        def _extract_caption(rec: dict[str, Any]) -> str:
-            for key in ("raw_sentences", "sentences", "caption", "expression"):
-                val = rec.get(key)
-                if isinstance(val, list) and val:
-                    first = val[0]
-                    return str(first["raw"] if isinstance(first, dict) and "raw" in first else first)
-                if isinstance(val, str) and val.strip():
-                    return val.strip()
-            return "target object"
+        rgb = img.convert("RGB")
+        box_a = _to_box(b1_raw, rgb.width, rgb.height)
+        box_b = _to_box(b2_raw, rgb.width, rgb.height)
+        # Skip duplicate annotations pointing to the same box
+        inter_x = max(0.0, min(box_a.x2, box_b.x2) - max(box_a.x1, box_b.x1))
+        inter_y = max(0.0, min(box_a.y2, box_b.y2) - max(box_a.y1, box_b.y1))
+        inter = inter_x * inter_y
+        union = box_a.area + box_b.area - inter
+        if union > 0 and (inter / union) > 0.35:
+            continue
 
         prompt_a = _extract_caption(r1)
         prompt_b = _extract_caption(r2)
-        if prompt_a.lower() == prompt_b.lower():
+        if not prompt_a or not prompt_b or prompt_a.lower() == prompt_b.lower():
             continue
 
-        img = r1["image"].convert("RGB")
         samples.append(
             CounterfactualSample(
                 sample_id=f"refcoco_{img_id}",
-                image=img,
-                target_a=GroundTruthTarget(prompt=prompt_a, box=box_a.clip(img.width, img.height)),
-                target_b=GroundTruthTarget(prompt=prompt_b, box=box_b.clip(img.width, img.height)),
-                intrinsics=CameraIntrinsics.from_fov(img.width, img.height),
+                image=rgb,
+                target_a=GroundTruthTarget(prompt=prompt_a, box=box_a),
+                target_b=GroundTruthTarget(prompt=prompt_b, box=box_b),
+                intrinsics=CameraIntrinsics.from_fov(rgb.width, rgb.height),
                 domain="refcoco_natural",
             )
         )
