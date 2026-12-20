@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/guohere/open_vocab_grounding/actions/workflows/ci.yml/badge.svg)](https://github.com/guohere/open_vocab_grounding/actions/workflows/ci.yml)
 
-A modular vision-language grounding & robustness lab connecting open-vocabulary detection (**Grounding DINO**), promptable pixel segmentation (**SAM 2.1**), and metric depth projection (**Depth Anything V2** / **MuJoCo RGB-D**) into **3D VLA target waypoints**—evaluated with a **Counterfactual Spatial Grounding Benchmark** across **400 natural-image RefCOCO pairs** and **200 real 3D MuJoCo quarry RGB-D pairs** on an NVIDIA L4 GPU.
+A modular vision-language grounding & robustness lab connecting open-vocabulary detection (**Grounding DINO**), promptable pixel segmentation (**SAM 2.1**), and metric depth projection (**Depth Anything V2** / **Apple Depth Pro 2** / **MuJoCo RGB-D**) into **3D VLA target waypoints**—evaluated with a **Counterfactual Spatial Grounding Benchmark** across **400 natural-image RefCOCO pairs** and **200 real 3D MuJoCo quarry RGB-D pairs** on an NVIDIA L4 GPU.
 
 ---
 
@@ -96,11 +96,29 @@ Rendered with headless MuJoCo (`scripts/export_mujoco_quarry_manifest.py`, true 
 
 ---
 
+### 3. Head-to-Head Monocular Depth Ablation: Depth Anything V2 vs. Apple Depth Pro 2 (`40` MuJoCo 3D Frames)
+
+To test whether the 2.4× sim-to-real metric scale shift in Table 2 is specific to KITTI-trained `Depth-Anything-V2-Metric-Outdoor` or a broader monocular depth failure—and to isolate **focal-length ambiguity** from **scene-scale prior**—we benchmarked **Apple `ml-depth-pro-2`** (`depthpro2-b` at matched 97M params and `depthpro2-s` at 24M params) with both estimated focal length (`apple/DepthPro2-focal`) and known MuJoCo `fx = 492.1 px` on the exact same 40 MuJoCo 3D frames (raw JSON in [`assets/depth_pro_2_comparison.json`](assets/depth_pro_2_comparison.json)).
+
+| Depth Estimator | Params | Focal Length (`fx`) | Raw Mono3D (m) | Scale-Aligned 3D (m) | Depth AbsRel | Stage Latency (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Oracle RGB-D (MuJoCo GT)** | — | Known (`492.1 px`) | **`0.019`** | **`0.019`** | **`0.000`** | `~0.1` |
+| **Depth Anything V2 (Base)** | 97M | Implicit | `7.293` | `0.217` | `1.418` | `73.5` |
+| **Depth Pro 2-B (est. focal)** | 97M | Est. (`467.6 px`, −5.0%) | `2.473` | **`0.086`** | `0.483` | `40.2` |
+| **Depth Pro 2-B (known MuJoCo `fx`)** | 97M | Known (`492.1 px`) | **`2.322`** | **`0.086`** | **`0.453`** | **`25.6`** |
+| **Depth Pro 2-S (known MuJoCo `fx`)** | 24M | Known (`492.1 px`) | `3.319` | `0.175` | `0.650` | **`22.6`** |
+
+**Full 5-Condition Corruption Robustness (200 MuJoCo 3D pairs, Spatial Reranked, `CSA = 96.5%`):**
+- **Depth Anything V2 (Base):** Raw Mono3D `5.773 m` | Scale-Aligned `0.628 m` (`gaussian_blur_s2`: `1.085 m`) | AbsRel `1.120`
+- **Depth Pro 2-B (known MuJoCo `fx`):** Raw Mono3D **`2.080 m` (2.8× lower)** | Scale-Aligned **`0.249 m` (2.5× lower; `gaussian_blur_s2`: `0.112 m` — 9.7× better)** | AbsRel **`0.406`**
+
+---
+
 ## Key Scientific Takeaways
 
 1. **Counterfactual Collapse Is Hidden by Mean Box IoU:** On `N = 100` RefCOCO pairs (400 evaluations), Raw Grounding DINO achieves a respectable `0.764` mean Box IoU (`0.811` clean), yet **16.3% of pairs (65/400)** suffer full **counterfactual collapse** (`collapse_to_a` / `collapse_to_b`) where opposite prompts select the exact same object—rising to **22.0% collapse** under `low_light_s2` (CSA drops `-14.0 pp` from `73.0%` → `59.0%`).
 2. **Spatial Reranking Delivers Clean, Targeted Gains:** On identical `0.15` candidate pools, our word-boundary spatial reranker improves **every single RefCOCO corruption condition** (`+3.0` to `+6.0 pp`), lifting the `explicit_spatial` subset from **67.9% → 74.0% (+6.2 pp, 23 helped vs. 4 hurt)** while leaving `general_relational` prompts untouched (`0.0%` false triggers). On MuJoCo 3D, it fires on 3/200 pairs with **3 wins / 0 regressions**, eliminating all counterfactual collapses (`2 → 0`).
-3. **Monocular Metric Depth Suffers Severe Sim-to-Real Scale Shift, While Relative 3D Geometry Holds:** Zero-shot `Depth-Anything-V2-Metric-Outdoor` (trained on real KITTI roads) overestimates MuJoCo quarry depths by ~2.4× (`AbsRel = 1.42`, `7.29 m` clean raw 3D error). However, a single per-frame median scale factor cuts clean 3D error **34× (`7.29 m → 0.217 m`)**, proving relative 3D structure is intact—and showing why robotics pipelines need either calibrated RGB-D/LiDAR (`0.019 m` clean / `0.075 m` across corruptions) or online metric scale anchoring (e.g., known camera height / ground plane).
+3. **Depth Pro 2 Cuts Sim-to-Real 3D Error 3.1× and Latency 2.9×—and Isolates Scale Prior vs. Focal Ambiguity:** At matched 97M capacity on clean MuJoCo 3D frames, `Depth Pro 2-B (known fx)` cuts raw monocular 3D error **3.1× (`7.293 m → 2.322 m`)**, cuts scale-aligned error **2.5× (`21.7 cm → 8.6 cm`)**, and runs **2.9× faster (`73.5 ms → 25.6 ms`)** than `Depth-Anything-V2-Metric-Outdoor-Base` (even 24M `Depth Pro 2-S` beats 97M Depth Anything V2 on every metric at `22.6 ms`). Meanwhile, `DepthPro2-focal` recovers MuJoCo's `492.1 px` focal length within **5.0%** (`467.6 px`), and supplying exact `fx` improves raw error by only `6.1%` (`2.473 → 2.322 m`) with identical scale-aligned error (`8.6 cm`)—proving that **~94% of remaining uncalibrated error stems from domain scene-scale priors**, and that combining `Depth Pro 2` with a single metric scale anchor (e.g., known camera height / ground plane) brings monocular RGB to **`8.6 cm`** clean precision (within `6.7 cm` of Oracle RGB-D).
 
 ---
 
@@ -124,7 +142,7 @@ open_vocabulary_grounding/
 │   ├── types.py          # Dataclasses: BoundingBox, Detection, TargetWaypoint3D, etc.
 │   ├── detectors.py      # Grounding DINO (HF), optional RF-DETR, word-boundary spatial reranker
 │   ├── segmenters.py     # SAM 2.1 (HF Sam2Model + SamModel fallback) & local contrast segmenter
-│   ├── depth.py          # Depth Anything V2 (metric/relative), simulator RGB-D loader, planar depth
+│   ├── depth.py          # Depth Anything V2, optional Apple Depth Pro 2, simulator RGB-D & planar depth
 │   ├── bridge_3d.py      # The 30-Line VLA Bridge: mask + depth -> metric 3D waypoint (X, Y, Z)
 │   ├── pipeline.py       # Warmup, CUDA-synced timing, explicit monocular_rgb vs. oracle_rgbd modes
 │   ├── corruptions.py    # gaussian_blur, low_light, glare_dust, occlusion, jpeg_compression
@@ -140,7 +158,7 @@ open_vocabulary_grounding/
 │   └── gradio_app.py                     # 2-tab Gradio demonstrator
 ├── notebooks/
 │   └── project3_colab_gpu.ipynb          # Colab L4 GPU notebook (40 MuJoCo 3D + N=100 RefCOCO)
-└── tests/                                # 19 CPU unit & integration tests (incl. tracking tests)
+└── tests/                                # 25 CPU unit & integration tests (incl. Depth Pro 2 & tracking)
 ```
 
 ---
@@ -190,11 +208,19 @@ pip install -r requirements-colab.txt mujoco
 # 1) Render 40 real 3D MuJoCo quarry RGB-D frames (or pass --xml /path/to/your_quarry.xml)
 MUJOCO_GL=egl python scripts/export_mujoco_quarry_manifest.py --output-dir data/mujoco_quarry --num-frames 40 --seed 42
 
-# 2) Run Dual-Mode 3D Benchmark (Oracle RGB-D vs. Monocular DepthAnythingV2 + Scale-Aligned + AbsRel)
+# 2) Run Dual-Mode 3D Benchmark (Oracle RGB-D vs. Monocular DepthAnythingV2 or Apple Depth Pro 2)
 python scripts/run_benchmark.py --backend grounding_dino \
   --manifest data/mujoco_quarry/manifest.jsonl \
   --ablation-compare --depth-mode monocular_rgb --candidate-threshold 0.15 --box-threshold 0.15 \
   --output-dir outputs/mujoco_3d
+
+# Optional: benchmark Apple Depth Pro 2 with known camera focal length (fx)
+pip install "git+https://github.com/apple-aiml-research/ml-depth-pro-2.git"
+python scripts/run_benchmark.py --backend grounding_dino \
+  --manifest data/mujoco_quarry/manifest.jsonl \
+  --depth-backend depth_pro_2 --depth-pro-variant depthpro2-b --use-known-focal \
+  --ablation-compare --depth-mode monocular_rgb --candidate-threshold 0.15 --box-threshold 0.15 \
+  --output-dir outputs/mujoco_3d_depthpro2
 
 # 3) Run N=100 Stratified RefCOCO Counterfactual Ablation (400 pairs, single-pass cached)
 python scripts/run_benchmark.py --backend grounding_dino --refcoco \
