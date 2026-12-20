@@ -15,5 +15,6 @@ wandb/
 data/cache/
 *.png
 !assets/*.png
+!docs/assets/*.png
 .DS_Store
 Thumbs.db

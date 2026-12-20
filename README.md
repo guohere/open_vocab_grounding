@@ -1,6 +1,9 @@
 # Open-Vocabulary Grounding, Segmentation & Language-to-3D Coords
 
 [![CI](https://github.com/guohere/open_vocab_grounding/actions/workflows/ci.yml/badge.svg)](https://github.com/guohere/open_vocab_grounding/actions/workflows/ci.yml)
+[![Project Page](https://img.shields.io/badge/Project%20Page-Interactive%20Demo-2dd4bf?style=flat)](https://guohere.github.io/open_vocab_grounding/)
+
+**Interactive Project Page & Visual Demo:** https://guohere.github.io/open_vocab_grounding/
 
 A modular vision-language grounding & robustness lab connecting open-vocabulary detection (**Grounding DINO**), promptable pixel segmentation (**SAM 2.1**), and metric depth projection (**Depth Anything V2** / **Apple Depth Pro 2** / **MuJoCo RGB-D**) into **3D VLA target waypoints**—evaluated with a **Counterfactual Spatial Grounding Benchmark** across **400 natural-image RefCOCO pairs** and **200 real 3D MuJoCo quarry RGB-D pairs** on an NVIDIA L4 GPU.
 

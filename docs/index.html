@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open-Vocabulary Grounding to 3D — Counterfactual Benchmark & VLA Bridge</title>
+  <meta name="description" content="Modular Language-to-3D Waypoint Perception & Counterfactual Robustness Benchmark with Grounding DINO, SAM 2.1, Depth Anything V2, and Apple Depth Pro 2." />
+  <style>
+    :root {
+      --bg: #050608;
+      --bg-elev: #0c0f16;
+      --bg-card: rgba(255, 255, 255, 0.032);
+      --bg-card-hover: rgba(255, 255, 255, 0.055);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f5f7fa;
+      --text-muted: #98a2b3;
+      --text-soft: #667085;
+      --accent-green: #2dd4bf;
+      --accent-blue: #38bdf8;
+      --accent-amber: #f59e0b;
+      --accent-rose: #fb7185;
+      --accent-purple: #a78bfa;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --shadow-glow: 0 24px 80px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background:
+        radial-gradient(1000px 520px at 50% -120px, rgba(56, 189, 248, 0.14), transparent 70%),
+        radial-gradient(700px 400px at 82% 8%, rgba(45, 212, 191, 0.09), transparent 70%),
+        var(--bg);
+      min-height: 100vh;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* ---- Top Navigation ---- */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(5, 6, 8, 0.72);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 58px;
+      gap: 16px;
+    }
+    .nav-brand {
+      font-weight: 600;
+      font-size: 0.92rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.75);
+    }
+    .nav-links {
+      display: flex;
+      gap: 22px;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    /* ---- Hero ---- */
+    .hero {
+      text-align: center;
+      padding: 58px 0 34px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-green);
+      background: rgba(45, 212, 191, 0.08);
+      border: 1px solid rgba(45, 212, 191, 0.25);
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: clamp(2.25rem, 5.2vw, 3.85rem);
+      font-weight: 750;
+      letter-spacing: -0.038em;
+      line-height: 1.08;
+      background: linear-gradient(180deg, #ffffff 0%, #c6d0e0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: clamp(1.02rem, 2vw, 1.24rem);
+      color: var(--text-muted);
+      max-width: 720px;
+      margin: 0 auto 28px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+
+    /* ---- Pill Action Buttons ---- */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 36px;
+    }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      font-size: 0.9rem;
+      font-weight: 560;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--text);
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+    .pill-btn:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.10);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .pill-btn.primary {
+      background: #f5f7fa;
+      color: #050608;
+      border-color: #f5f7fa;
+    }
+    .pill-btn.primary:hover {
+      background: #ffffff;
+    }
+    .pill-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* ---- KPI Strip ---- */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 34px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      text-align: left;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .kpi-card:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+    .kpi-val {
+      font-size: 1.65rem;
+      font-weight: 720;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+    .kpi-val.green { color: var(--accent-green); }
+    .kpi-val.blue { color: var(--accent-blue); }
+    .kpi-val.amber { color: var(--accent-amber); }
+    .kpi-val.purple { color: var(--accent-purple); }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* ---- Interactive Demo Card (Above the Fold) ---- */
+    .demo-shell {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.018) 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-glow);
+      margin-bottom: 64px;
+    }
+    .demo-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .mode-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 5px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+    }
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 560;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .mode-tab:hover { color: var(--text); }
+    .mode-tab.active {
+      background: rgba(255, 255, 255, 0.13);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+    }
+    .demo-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mini-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: rgba(255,255,255,0.08);
+    }
+
+    /* ---- Comparison Slider Viewport ---- */
+    .compare-stage-wrap {
+      display: flex;
+      justify-content: center;
+      background: #040507;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      padding: 12px;
+    }
+    .compare-stage {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      aspect-ratio: 4 / 3;
+      max-height: 540px;
+      border-radius: 10px;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      cursor: ew-resize;
+      background: #0a0c10;
+    }
+    .compare-stage.portrait {
+      max-width: 440px;
+      aspect-ratio: 3 / 4;
+    }
+    .compare-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      display: block;
+    }
+    .compare-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      clip-path: inset(0 50% 0 0);
+      will-change: clip-path;
+    }
+    .compare-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.85);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    .compare-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(10, 12, 18, 0.88);
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+    .compare-badge {
+      position: absolute;
+      top: 12px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      background: rgba(8, 10, 15, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      max-width: 45%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+    .compare-badge.left { left: 12px; color: var(--accent-green); }
+    .compare-badge.right { right: 12px; color: var(--accent-blue); }
+
+    /* ---- Live Telemetry Strip ---- */
+    .telemetry-bar {
+      display: grid;
+      grid-template-columns: 1.6fr repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .tel-item {
+      background: rgba(0, 0, 0, 0.36);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+    }
+    .tel-k {
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-soft);
+      margin-bottom: 3px;
+    }
+    .tel-v {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .verdict-pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 0.75rem;
+      font-weight: 650;
+    }
+    .verdict-ok {
+      background: rgba(45, 212, 191, 0.14);
+      color: var(--accent-green);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+    }
+    .verdict-fail {
+      background: rgba(251, 113, 133, 0.14);
+      color: var(--accent-rose);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+    }
+    .verdict-info {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .demo-caption {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* ---- Sections ---- */
+    section {
+      padding: 36px 0 54px;
+    }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    h2 {
+      font-size: clamp(1.45rem, 3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .section-sub {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      margin-top: 4px;
+      max-width: 660px;
+    }
+
+    /* ---- Interactive Pipeline Strip ---- */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .pipe-node {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      position: relative;
+    }
+    .pipe-node:hover, .pipe-node.active {
+      border-color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.08);
+      transform: translateY(-2px);
+    }
+    .pipe-step {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-blue);
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+    .pipe-title {
+      font-size: 0.92rem;
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+    .pipe-lat {
+      font-size: 0.78rem;
+      color: var(--accent-green);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pipe-detail {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+    .pipe-detail strong { color: var(--text); }
+
+    /* ---- Interactive Depth Bar Chart ---- */
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      margin-bottom: 24px;
+    }
+    .bar-list {
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 230px 1fr 90px;
+      align-items: center;
+      gap: 14px;
+    }
+    .bar-name {
+      font-size: 0.86rem;
+      font-weight: 560;
+      color: var(--text);
+    }
+    .bar-name small {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-soft);
+      font-weight: 400;
+    }
+    .bar-track {
+      height: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bar-val {
+      text-align: right;
+      font-size: 0.86rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* ---- Responsive Benchmark Tables ---- */
+    .table-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 22px;
+    }
+    .table-scroll {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.025);
+      font-weight: 600;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.highlight td {
+      background: rgba(45, 212, 191, 0.065);
+      font-weight: 600;
+    }
+    .num { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .delta-pos { color: var(--accent-green); font-weight: 650; }
+    .delta-warn { color: var(--accent-amber); }
+
+    /* ---- Diagnostic Chart Figures ---- */
+    .fig-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .fig-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      cursor: zoom-in;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .fig-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .fig-card img {
+      width: 100%;
+      border-radius: 10px;
+      background: #ffffff;
+      display: block;
+    }
+    .fig-cap {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ---- 3 Key Takeaway Cards ---- */
+    .takeaway-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .takeaway-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .takeaway-num {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-green);
+    }
+    .takeaway-card h3 {
+      font-size: 1.04rem;
+      font-weight: 680;
+      letter-spacing: -0.015em;
+      line-height: 1.3;
+    }
+    .takeaway-card p {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    /* ---- Artifacts & Reproducibility ---- */
+    .code-box {
+      background: #0a0d14;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #d6e2f0;
+      overflow-x: auto;
+      line-height: 1.65;
+    }
+    .json-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    /* ---- Lightbox Modal ---- */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.86);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 96vw;
+      max-height: 88vh;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.8);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0 48px;
+      text-align: center;
+      color: var(--text-soft);
+      font-size: 0.82rem;
+    }
+
+    .panel-hidden { display: none; }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .telemetry-bar { grid-template-columns: repeat(2, 1fr); }
+      .pipeline-grid { grid-template-columns: repeat(2, 1fr); }
+      .takeaway-grid { grid-template-columns: 1fr; }
+      .fig-grid { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 1fr; gap: 6px; }
+      .bar-val { text-align: left; }
+    }
+    @media (max-width: 560px) {
+      .nav-links { display: none; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .telemetry-bar { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="container nav-inner">
+      <a href="#top" class="nav-brand">
+        <span class="nav-dot"></span>
+        <span>Open-Vocab Grounding &rarr; 3D</span>
+      </a>
+      <div class="nav-links">
+        <a href="#demo">Interactive Demo</a>
+        <a href="#pipeline">Architecture</a>
+        <a href="#depth">Depth Pro 2</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#takeaways">Takeaways</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="top" class="container">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="eyebrow">NVIDIA L4 GPU Verified &middot; 400 RefCOCO + 200 MuJoCo 3D Pairs</div>
+      <h1>Open-Vocabulary Grounding to 3D</h1>
+      <p class="subtitle">Modular Language-to-3D Waypoint Perception &amp; Counterfactual Robustness Benchmark</p>
+
+      <div class="pill-row">
+        <a class="pill-btn primary" href="https://github.com/guohere/open_vocab_grounding" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
+          GitHub Repo
+        </a>
+        <a class="pill-btn" href="https://colab.research.google.com/github/guohere/open_vocab_grounding/blob/master/notebooks/project3_colab_gpu.ipynb" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Colab L4 Notebook
+        </a>
+        <a class="pill-btn" href="#artifacts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Benchmark JSONs
+        </a>
+        <a class="pill-btn" href="https://github.com/guohere/open_vocab_grounding/actions/workflows/ci.yml" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          GitHub Actions CI
+        </a>
+      </div>
+
+      <!-- KPI STRIP -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val green">+6.2 pp</div>
+          <div class="kpi-label">RefCOCO Explicit-Spatial CSA<br />(67.9% &rarr; 74.0%, 23 helped / 4 hurt)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val blue">3.1&times; Lower</div>
+          <div class="kpi-label">Sim-to-Real Monocular 3D Error<br />(Depth Pro 2-B 2.32 m vs. DAv2 7.29 m)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val purple">8.6 cm</div>
+          <div class="kpi-label">Scale-Aligned Monocular 3D Error<br />(Depth Pro 2-B vs. 1.9 cm Oracle RGB-D)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val amber">25.6 ms</div>
+          <div class="kpi-label">Depth Pro 2-B Stage Latency (L4)<br />(2.9&times; faster than Depth Anything V2)</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- INTERACTIVE BEFORE/AFTER COMPARISON SLIDER (ABOVE THE FOLD) -->
+    <section id="demo" style="padding-top: 0;">
+      <div class="demo-shell">
+        <div class="demo-toolbar">
+          <div class="mode-tabs" role="tablist" aria-label="Interactive demo scenes">
+            <button class="mode-tab active" data-scene="refcoco" role="tab" aria-selected="true">RefCOCO Counterfactual Collapse</button>
+            <button class="mode-tab" data-scene="mujoco" role="tab" aria-selected="false">MuJoCo 3D Prompt Switch</button>
+            <button class="mode-tab" data-scene="glare" role="tab" aria-selected="false">MuJoCo: Clean vs. Glare &amp; Dust</button>
+            <button class="mode-tab" data-scene="lowlight" role="tab" aria-selected="false">MuJoCo: Clean vs. Low-Light</button>
+          </div>
+          <div class="demo-actions">
+            <button class="mini-btn" id="btn-sweep" type="button">Auto-Sweep</button>
+            <button class="mini-btn" id="btn-reset" type="button">Reset 50%</button>
+          </div>
+        </div>
+
+        <div class="compare-stage-wrap">
+          <div class="compare-stage portrait" id="compare-stage" tabindex="0" aria-label="Before and after image comparison slider. Drag or use Left and Right arrow keys.">
+            <img class="compare-img" id="img-right" src="assets/refcoco_prompt_b.png" alt="Right comparison view" draggable="false" />
+            <div class="compare-overlay" id="compare-overlay">
+              <img class="compare-img" id="img-left" src="assets/refcoco_prompt_a.png" alt="Left comparison view" draggable="false" />
+            </div>
+            <div class="compare-badge left" id="badge-left">A: "cat on top"</div>
+            <div class="compare-badge right" id="badge-right">B: "black cat under sink"</div>
+            <div class="compare-divider" id="compare-divider"></div>
+            <div class="compare-handle" id="compare-handle" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" transform="translate(-4 0)"></polyline>
+                <polyline points="9 18 15 12 9 6" transform="translate(4 0)"></polyline>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="telemetry-bar">
+          <div class="tel-item">
+            <div class="tel-k">Outcome &amp; Taxonomy</div>
+            <div class="tel-v" id="tel-verdict"><span class="verdict-pill verdict-fail">FAILED &middot; collapse_to_a</span></div>
+          </div>
+          <div class="tel-item">
+            <div class="tel-k" id="tel-k2">Box IoU (A / B)</div>
+            <div class="tel-v" id="tel-v2">0.89 / 0.00</div>
+          </div>
+          <div class="tel-item">
+            <div class="tel-k" id="tel-k3">Target Shift / 3D Error</div>
+            <div class="tel-v" id="tel-v3">0 px (Collapsed)</div>
+          </div>
+          <div class="tel-item">
+            <div class="tel-k" id="tel-k4">Warm L4 Latency</div>
+            <div class="tel-v" id="tel-v4">505.0 ms / query</div>
+          </div>
+        </div>
+        <p class="demo-caption" id="demo-caption">
+          Drag the divider across the kitchen photograph: for Prompt A (<strong>"cat on top"</strong>), Raw Grounding DINO + SAM 2.1 hits the target (<code>IoU = 0.89</code>). For Prompt B (<strong>"black cat under sink"</strong>), it collapses onto the exact same top cat while missing the black cat inside the white ground-truth box underneath.
+        </p>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE PIPELINE ARCHITECTURE -->
+    <section id="pipeline">
+      <div class="section-head">
+        <div>
+          <h2>Modular Language-to-3D Pipeline</h2>
+          <p class="section-sub">Click any stage to inspect its model, L4 latency budget, and how it bridges open-vocabulary perception to robotic VLA waypoints.</p>
+        </div>
+      </div>
+
+      <div class="pipeline-grid" id="pipeline-grid">
+        <div class="pipe-node active" data-step="0">
+          <div class="pipe-step">Stage 01</div>
+          <div class="pipe-title">Grounding DINO</div>
+          <div class="pipe-lat">~366 ms</div>
+        </div>
+        <div class="pipe-node" data-step="1">
+          <div class="pipe-step">Stage 02</div>
+          <div class="pipe-title">Spatial Reranker</div>
+          <div class="pipe-lat">&lt; 1 ms</div>
+        </div>
+        <div class="pipe-node" data-step="2">
+          <div class="pipe-step">Stage 03</div>
+          <div class="pipe-title">SAM 2.1 Mask</div>
+          <div class="pipe-lat">~84 ms</div>
+        </div>
+        <div class="pipe-node" data-step="3">
+          <div class="pipe-step">Stage 04</div>
+          <div class="pipe-title">Depth Pro 2 / RGB-D</div>
+          <div class="pipe-lat">25.6 ms (bf16)</div>
+        </div>
+        <div class="pipe-node" data-step="4">
+          <div class="pipe-step">Stage 05</div>
+          <div class="pipe-title">30-Line 3D Bridge</div>
+          <div class="pipe-lat">~20 ms</div>
+        </div>
+      </div>
+      <div class="pipe-detail" id="pipe-detail">
+        <strong>Grounding DINO Base (Language-Conditioned DETR):</strong> Cross-attends text tokens with learned object queries to propose open-vocabulary boxes. Cached at <code>candidate_threshold = 0.15</code> so Raw and + Spatial Rerank evaluate identical candidate pools in a single GPU forward pass.
+      </div>
+    </section>
+
+    <!-- INTERACTIVE MONOCULAR DEPTH SHOWDOWN -->
+    <section id="depth">
+      <div class="section-head">
+        <div>
+          <h2>Depth Anything V2 vs. Apple Depth Pro 2</h2>
+          <p class="section-sub">Head-to-head on 40 real 3D MuJoCo quarry frames (known <code>fx = 492.1 px</code>). Toggle metrics to inspect raw scale shift vs. scale-aligned relative geometry and L4 latency.</p>
+        </div>
+        <div class="mode-tabs" id="depth-metric-tabs">
+          <button class="mode-tab active" data-metric="raw">Raw Mono3D (m)</button>
+          <button class="mode-tab" data-metric="aligned">Scale-Aligned (cm)</button>
+          <button class="mode-tab" data-metric="latency">Stage Latency (ms)</button>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong id="depth-chart-title" style="font-size:0.95rem;">Clean Raw Monocular 3D Waypoint Error (Lower is Better)</strong>
+          <span style="font-size:0.78rem; color:var(--text-soft);">NVIDIA L4 &middot; 40 MuJoCo 3D frames &middot; SAM 2.1 + Interior-Pole Bridge</span>
+        </div>
+        <div class="bar-list" id="depth-bars"></div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Depth Estimator</th>
+                <th class="num">Params</th>
+                <th>Focal Length (fx)</th>
+                <th class="num">Raw Mono3D (m)</th>
+                <th class="num">Scale-Aligned 3D (m)</th>
+                <th class="num">Depth AbsRel</th>
+                <th class="num">Stage Latency (ms)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Oracle RGB-D (MuJoCo GT)</td>
+                <td class="num">&mdash;</td>
+                <td>Known (492.1 px)</td>
+                <td class="num delta-pos">0.019</td>
+                <td class="num delta-pos">0.019</td>
+                <td class="num delta-pos">0.000</td>
+                <td class="num">~0.1</td>
+              </tr>
+              <tr>
+                <td>Depth Anything V2 (Base)</td>
+                <td class="num">97M</td>
+                <td>Implicit</td>
+                <td class="num delta-warn">7.293</td>
+                <td class="num">0.217</td>
+                <td class="num delta-warn">1.418</td>
+                <td class="num">73.5</td>
+              </tr>
+              <tr>
+                <td>Depth Pro 2-B (est. focal)</td>
+                <td class="num">97M</td>
+                <td>Est. (467.6 px, &minus;5.0%)</td>
+                <td class="num">2.473</td>
+                <td class="num delta-pos">0.086</td>
+                <td class="num">0.483</td>
+                <td class="num">40.2</td>
+              </tr>
+              <tr class="highlight">
+                <td>Depth Pro 2-B (known MuJoCo fx)</td>
+                <td class="num">97M</td>
+                <td>Known (492.1 px)</td>
+                <td class="num delta-pos">2.322</td>
+                <td class="num delta-pos">0.086</td>
+                <td class="num delta-pos">0.453</td>
+                <td class="num delta-pos">25.6</td>
+              </tr>
+              <tr>
+                <td>Depth Pro 2-S (known MuJoCo fx)</td>
+                <td class="num">24M</td>
+                <td>Known (492.1 px)</td>
+                <td class="num">3.319</td>
+                <td class="num">0.175</td>
+                <td class="num">0.650</td>
+                <td class="num delta-pos">22.6</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- BENCHMARK RESULTS (TABBED TABLES + DIAGNOSTIC CHARTS) -->
+    <section id="benchmarks">
+      <div class="section-head">
+        <div>
+          <h2>Counterfactual Robustness Benchmarks</h2>
+          <p class="section-sub">Evaluated on identical candidate pools (<code>box_threshold = candidate_threshold = 0.15</code>) across clean and corrupted inputs.</p>
+        </div>
+        <div class="mode-tabs" id="bench-tabs">
+          <button class="mode-tab active" data-bench="refcoco">RefCOCO N=100 (400 pairs)</button>
+          <button class="mode-tab" data-bench="mujoco">MuJoCo 3D N=40 (200 pairs)</button>
+        </div>
+      </div>
+
+      <!-- Table 1: RefCOCO -->
+      <div id="panel-refcoco">
+        <div class="table-card">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Condition</th>
+                  <th>Variant</th>
+                  <th class="num">Switch Acc (CSA)</th>
+                  <th class="num">Box IoU</th>
+                  <th class="num">Center Err (px)</th>
+                  <th class="num">Trigger %</th>
+                  <th>Failure Modes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>clean</code></td><td>Raw Grounding DINO</td><td class="num">73.0%</td><td class="num">0.811</td><td class="num">77.1</td><td class="num">&mdash;</td><td>correct: 73, collapse: 13, low_iou: 14</td></tr>
+                <tr class="highlight"><td><code>clean</code></td><td>+ Spatial Rerank</td><td class="num delta-pos">79.0% (+6.0)</td><td class="num">0.837</td><td class="num">69.1</td><td class="num">11.0%</td><td>correct: 79, collapse: 9, low_iou: 12</td></tr>
+                <tr><td><code>gaussian_blur_s2</code></td><td>Raw Grounding DINO</td><td class="num">68.0%</td><td class="num">0.756</td><td class="num">86.1</td><td class="num">&mdash;</td><td>correct: 68, collapse: 14, low_iou: 17, swap: 1</td></tr>
+                <tr class="highlight"><td><code>gaussian_blur_s2</code></td><td>+ Spatial Rerank</td><td class="num delta-pos">71.0% (+3.0)</td><td class="num">0.768</td><td class="num">81.2</td><td class="num">8.0%</td><td>correct: 71, collapse: 13, low_iou: 15, swap: 1</td></tr>
+                <tr><td><code>low_light_s2</code></td><td>Raw Grounding DINO</td><td class="num">59.0%</td><td class="num">0.698</td><td class="num">89.6</td><td class="num">&mdash;</td><td>correct: 59, collapse: 22, low_iou: 19</td></tr>
+                <tr class="highlight"><td><code>low_light_s2</code></td><td>+ Spatial Rerank</td><td class="num delta-pos">63.0% (+4.0)</td><td class="num">0.719</td><td class="num">83.0</td><td class="num">15.0%</td><td>correct: 63, collapse: 18, low_iou: 19</td></tr>
+                <tr><td><code>glare_dust_s2</code></td><td>Raw Grounding DINO</td><td class="num">71.0%</td><td class="num">0.790</td><td class="num">75.5</td><td class="num">&mdash;</td><td>correct: 71, collapse: 16, low_iou: 13</td></tr>
+                <tr class="highlight"><td><code>glare_dust_s2</code></td><td>+ Spatial Rerank</td><td class="num delta-pos">77.0% (+6.0)</td><td class="num">0.817</td><td class="num">72.4</td><td class="num">11.0%</td><td>correct: 77, collapse: 12, low_iou: 11</td></tr>
+                <tr><td><strong>Overall (400 pairs)</strong></td><td>Raw Grounding DINO</td><td class="num"><strong>67.8%</strong></td><td class="num">0.764</td><td class="num">82.1</td><td class="num">0.0%</td><td>correct: 271, collapse: 65 (16.3%), low_iou: 63</td></tr>
+                <tr class="highlight"><td><strong>Overall (400 pairs)</strong></td><td><strong>+ Spatial Rerank</strong></td><td class="num delta-pos"><strong>72.5% (+4.8)</strong></td><td class="num"><strong>0.785</strong></td><td class="num"><strong>76.4</strong></td><td class="num"><strong>11.3%</strong></td><td>correct: 290, collapse: 52 (13.0%), 23 helped / 4 hurt</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table 2: MuJoCo 3D -->
+      <div id="panel-mujoco" class="panel-hidden">
+        <div class="table-card">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Condition (Spatial Reranked)</th>
+                  <th class="num">CSA</th>
+                  <th class="num">Box IoU</th>
+                  <th class="num">Mask IoU</th>
+                  <th class="num">Oracle 3D (m)</th>
+                  <th class="num">DAv2 Raw / Aln (m)</th>
+                  <th class="num">Depth Pro 2-B Raw / Aln (m)</th>
+                  <th class="num">DP2 AbsRel</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>clean</code></td><td class="num delta-pos">100.0%</td><td class="num">0.954</td><td class="num">0.994</td><td class="num delta-pos">0.019</td><td class="num">7.294 / 0.217</td><td class="num delta-pos">2.322 / 0.086</td><td class="num">0.453</td></tr>
+                <tr><td><code>gaussian_blur_s2</code></td><td class="num delta-pos">100.0%</td><td class="num">0.946</td><td class="num">0.969</td><td class="num">0.046</td><td class="num">1.982 / 1.085</td><td class="num delta-pos">2.571 / 0.112</td><td class="num">0.501</td></tr>
+                <tr><td><code>low_light_s2</code></td><td class="num">95.0%</td><td class="num">0.911</td><td class="num">0.900</td><td class="num">0.107</td><td class="num">6.599 / 0.369</td><td class="num delta-pos">1.795 / 0.301</td><td class="num">0.353</td></tr>
+                <tr><td><code>glare_dust_s2</code></td><td class="num delta-pos">100.0%</td><td class="num">0.947</td><td class="num">0.982</td><td class="num">0.046</td><td class="num">5.692 / 0.624</td><td class="num delta-pos">2.311 / 0.217</td><td class="num">0.451</td></tr>
+                <tr><td><code>occlusion_s2</code></td><td class="num">87.5%</td><td class="num">0.879</td><td class="num">0.847</td><td class="num">0.160</td><td class="num">7.297 / 0.845</td><td class="num delta-pos">1.399 / 0.527</td><td class="num">0.274</td></tr>
+                <tr class="highlight"><td><strong>Overall (200 pairs)</strong></td><td class="num delta-pos"><strong>96.5%</strong></td><td class="num"><strong>0.927</strong></td><td class="num"><strong>0.939</strong></td><td class="num delta-pos"><strong>0.075</strong></td><td class="num">5.773 / 0.628</td><td class="num delta-pos"><strong>2.080 / 0.249</strong></td><td class="num delta-pos"><strong>0.406</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="fig-grid">
+        <figure class="fig-card" data-zoom="assets/refcoco_robustness_chart.png">
+          <img src="assets/refcoco_robustness_chart.png" alt="RefCOCO N=100 robustness and failure-mode chart" loading="lazy" />
+          <figcaption class="fig-cap"><strong>RefCOCO (N=100 / condition):</strong> Monotonic degradation from 73% (clean) to 59% (low-light) with explicit collapse taxonomy. Click to enlarge.</figcaption>
+        </figure>
+        <figure class="fig-card" data-zoom="assets/mujoco_robustness_chart.png">
+          <img src="assets/mujoco_robustness_chart.png" alt="MuJoCo 3D quarry robustness and failure-mode chart" loading="lazy" />
+          <figcaption class="fig-cap"><strong>MuJoCo 3D Quarry (40 frames / condition):</strong> Spatial reranking reaches 96.5% overall CSA and eliminates 100% of collapses. Click to enlarge.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 3 KEY SCIENTIFIC TAKEAWAYS -->
+    <section id="takeaways">
+      <div class="section-head">
+        <div>
+          <h2>Three Scientific Takeaways</h2>
+          <p class="section-sub">What this 600-pair benchmark reveals about open-vocabulary grounding and monocular 3D projection for embodied VLAs.</p>
+        </div>
+      </div>
+
+      <div class="takeaway-grid">
+        <article class="takeaway-card">
+          <div class="takeaway-num">Takeaway 01 &middot; Hidden Failure Mode</div>
+          <h3>Mean Box IoU Hides Counterfactual Collapse</h3>
+          <p>On 400 RefCOCO evaluations, Raw Grounding DINO reports a healthy <strong>0.764 Box IoU</strong>, yet <strong>16.3% of pairs (65/400)</strong> collapse completely onto the exact same object for opposite prompts—peaking at <strong>22%</strong> under low light.</p>
+        </article>
+        <article class="takeaway-card">
+          <div class="takeaway-num">Takeaway 02 &middot; Precision Reranking</div>
+          <h3>Targeted Spatial Gains Without Collateral Regressions</h3>
+          <p>Evaluating identical candidate pools, word-boundary spatial reranking boosts every RefCOCO corruption by <strong>+3 to +6 pp</strong> and lifts explicit-spatial pairs <strong>+6.2 pp (23 helped / 4 hurt)</strong> while leaving general-relational prompts untouched (<code>0.0%</code> false triggers).</p>
+        </article>
+        <article class="takeaway-card">
+          <div class="takeaway-num">Takeaway 03 &middot; Monocular 3D Scale</div>
+          <h3>Depth Pro 2 Slashes Sim-to-Real Error 3.1&times; &amp; Isolates Scale Priors</h3>
+          <p>At matched 97M params, <code>Depth Pro 2-B</code> cuts raw error <strong>3.1&times; (7.29 &rarr; 2.32 m)</strong> and runs <strong>2.9&times; faster (25.6 ms)</strong>. Because <code>DepthPro2-focal</code> recovers <code>fx</code> within 5.0%, ~94% of remaining error is domain scale bias—solved to <strong>8.6 cm</strong> by a single scale anchor.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- REPRODUCIBILITY & ARTIFACTS -->
+    <section id="artifacts">
+      <div class="section-head">
+        <div>
+          <h2>Verified Artifacts &amp; Reproducibility</h2>
+          <p class="section-sub">Inspect raw L4 GPU benchmark JSONs directly, or reproduce via Docker, MLflow, and GitHub Actions CI.</p>
+        </div>
+      </div>
+
+      <div class="json-links">
+        <a class="pill-btn" href="assets/refcoco_100_summary.json" target="_blank" rel="noopener">refcoco_100_summary.json</a>
+        <a class="pill-btn" href="assets/mujoco_3d_summary.json" target="_blank" rel="noopener">mujoco_3d_summary.json</a>
+        <a class="pill-btn" href="assets/depth_pro_2_comparison.json" target="_blank" rel="noopener">depth_pro_2_comparison.json</a>
+      </div>
+
+      <pre class="code-box"># Reproduce locally with Docker + live MLflow Tracking UI (http://localhost:5000)
+docker compose up --build
+
+# Or run Apple Depth Pro 2 head-to-head on MuJoCo 3D frames on any CUDA GPU
+pip install -r requirements-colab.txt mujoco "git+https://github.com/apple-aiml-research/ml-depth-pro-2.git"
+MUJOCO_GL=egl python scripts/export_mujoco_quarry_manifest.py --output-dir data/mujoco_quarry --num-frames 40
+python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_quarry/manifest.jsonl \
+  --depth-backend depth_pro_2 --depth-pro-variant depthpro2-b --use-known-focal \
+  --ablation-compare --depth-mode monocular_rgb --candidate-threshold 0.15 --box-threshold 0.15 --tracker mlflow</pre>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Open-Vocabulary Grounding, Segmentation &amp; Language-to-3D Coords &middot; Built with PyTorch, Grounding DINO, SAM 2.1, Depth Anything V2, Apple Depth Pro 2 &amp; MuJoCo.
+    </div>
+  </footer>
+
+  <!-- LIGHTBOX -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-label="Enlarged figure preview">
+    <img id="lightbox-img" src="" alt="Enlarged benchmark chart" />
+  </div>
+
+  <script>
+    // ---- Interactive Comparison Slider Data ----
+    const SCENES = {
+      refcoco: {
+        leftImg: "assets/refcoco_prompt_a.png",
+        rightImg: "assets/refcoco_prompt_b.png",
+        leftBadge: 'A: "cat on top" (IoU 0.89)',
+        rightBadge: 'B: "black cat under sink" (IoU 0.00)',
+        portrait: true,
+        verdictHtml: '<span class="verdict-pill verdict-fail">FAILED &middot; collapse_to_a</span>',
+        k2: "Box IoU (A / B)", v2: "0.89 / 0.00",
+        k3: "Target Shift", v3: "0 px (Full Collapse)",
+        k4: "Warm L4 Latency", v4: "505.0 ms / query",
+        caption: 'Drag the divider across the kitchen photograph: for Prompt A (<strong>"cat on top"</strong>), Raw Grounding DINO + SAM 2.1 locks onto the top cat (<code>IoU = 0.89</code>). For Prompt B (<strong>"black cat under sink"</strong>), it collapses onto the exact same top cat while missing the black cat inside the white ground-truth box underneath.'
+      },
+      mujoco: {
+        leftImg: "assets/quarry_prompt_a.png",
+        rightImg: "assets/quarry_prompt_b.png",
+        leftBadge: 'A: "the grey rocks on the left"',
+        rightBadge: 'B: "the red ore on the right"',
+        portrait: false,
+        verdictHtml: '<span class="verdict-pill verdict-ok">SWITCHED OK &middot; 100% Clean CSA</span>',
+        k2: "Box / Mask IoU", v2: "0.95 / 0.99",
+        k3: "3D Precision (Oracle / DP2 Aln)", v3: "1.9 cm / 8.6 cm",
+        k4: "Warm L4 Latency", v4: "470.6 ms (DP2-B)",
+        caption: 'Drag across the 3D MuJoCo quarry bench to watch SAM 2.1 + the interior-pole 3D bridge switch cleanly (<strong>268 px</strong>) from the left grey rocks to the right red ore. With <code>Depth Pro 2-B (known fx)</code>, median-scale-aligned 3D error reaches <strong>8.6 cm</strong> at <strong>25.6 ms</strong> depth latency.'
+      },
+      glare: {
+        leftImg: "assets/quarry_clean_rgb.png",
+        rightImg: "assets/quarry_glare_dust_s2.png",
+        leftBadge: "Clean MuJoCo RGB (sev 0)",
+        rightBadge: "Glare & Dust Veil (sev 2)",
+        portrait: false,
+        verdictHtml: '<span class="verdict-pill verdict-ok">Spatial Rerank: 100.0% CSA</span>',
+        k2: "Raw vs. Reranked CSA", v2: "97.5% &rarr; 100.0%",
+        k3: "DP2-B Scale-Aligned 3D", v3: "21.7 cm (vs. 62.4 cm DAv2)",
+        k4: "Oracle RGB-D 3D Err", v4: "4.6 cm",
+        caption: 'Airborne quarry dust and directional sun glare (<code>glare_dust_s2</code>) wash out contrast across the bench. Spatial reranking eliminates the lone Raw collapse (<code>97.5% &rarr; 100.0%</code>), and <code>Depth Pro 2-B</code> keeps scale-aligned 3D error nearly 3&times; lower than Depth Anything V2.'
+      },
+      lowlight: {
+        leftImg: "assets/quarry_clean_rgb.png",
+        rightImg: "assets/quarry_low_light_s2.png",
+        leftBadge: "Clean MuJoCo RGB (sev 0)",
+        rightBadge: "Low-Light + Shot Noise (sev 2)",
+        portrait: false,
+        verdictHtml: '<span class="verdict-pill verdict-info">Hardest Lighting Shift</span>',
+        k2: "MuJoCo / RefCOCO CSA", v2: "95.0% / 63.0%",
+        k3: "DP2-B Raw / Aligned 3D", v3: "1.80 m / 30.1 cm",
+        k4: "Oracle RGB-D 3D Err", v4: "10.7 cm",
+        caption: 'Gamma darkening and sensor shot noise (<code>low_light_s2</code>) cause the steepest degradation on natural RefCOCO photos (&minus;14 pp Raw CSA, 22% collapse). Spatial reranking recovers +4.0 pp on RefCOCO and +2.5 pp on MuJoCo 3D.'
+      }
+    };
+
+    const stage = document.getElementById("compare-stage");
+    const overlay = document.getElementById("compare-overlay");
+    const divider = document.getElementById("compare-divider");
+    const handle = document.getElementById("compare-handle");
+    const imgLeft = document.getElementById("img-left");
+    const imgRight = document.getElementById("img-right");
+    const badgeLeft = document.getElementById("badge-left");
+    const badgeRight = document.getElementById("badge-right");
+
+    let sliderPct = 50;
+    let dragging = false;
+    let sweepAnim = null;
+
+    function setSlider(pct) {
+      sliderPct = Math.max(2, Math.min(98, pct));
+      overlay.style.clipPath = `inset(0 ${100 - sliderPct}% 0 0)`;
+      divider.style.left = `${sliderPct}%`;
+      handle.style.left = `${sliderPct}%`;
+    }
+
+    function updateFromClientX(clientX) {
+      const rect = stage.getBoundingClientRect();
+      const pct = ((clientX - rect.left) / rect.width) * 100;
+      setSlider(pct);
+    }
+
+    function stopSweep() {
+      if (sweepAnim !== null) {
+        cancelAnimationFrame(sweepAnim);
+        sweepAnim = null;
+      }
+    }
+
+    stage.addEventListener("pointerdown", (e) => {
+      stopSweep();
+      dragging = true;
+      stage.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (dragging) updateFromClientX(e.clientX);
+    });
+    stage.addEventListener("pointerup", () => { dragging = false; });
+    stage.addEventListener("pointercancel", () => { dragging = false; });
+    stage.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") { stopSweep(); setSlider(sliderPct - 4); }
+      if (e.key === "ArrowRight") { stopSweep(); setSlider(sliderPct + 4); }
+    });
+
+    function loadScene(key) {
+      stopSweep();
+      const s = SCENES[key];
+      imgLeft.src = s.leftImg;
+      imgRight.src = s.rightImg;
+      badgeLeft.textContent = s.leftBadge;
+      badgeRight.textContent = s.rightBadge;
+      stage.classList.toggle("portrait", s.portrait);
+      document.getElementById("tel-verdict").innerHTML = s.verdictHtml;
+      document.getElementById("tel-k2").textContent = s.k2;
+      document.getElementById("tel-v2").innerHTML = s.v2;
+      document.getElementById("tel-k3").textContent = s.k3;
+      document.getElementById("tel-v3").textContent = s.v3;
+      document.getElementById("tel-k4").textContent = s.k4;
+      document.getElementById("tel-v4").textContent = s.v4;
+      document.getElementById("demo-caption").innerHTML = s.caption;
+      setSlider(50);
+    }
+
+    document.querySelectorAll(".mode-tabs[aria-label='Interactive demo scenes'] .mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-tabs[aria-label='Interactive demo scenes'] .mode-tab").forEach((b) => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        loadScene(btn.dataset.scene);
+      });
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      stopSweep();
+      setSlider(50);
+    });
+
+    document.getElementById("btn-sweep").addEventListener("click", () => {
+      stopSweep();
+      const start = performance.now();
+      const duration = 2600;
+      function frame(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const pct = 50 + 42 * Math.sin(t * Math.PI * 2);
+        setSlider(pct);
+        if (t < 1) sweepAnim = requestAnimationFrame(frame);
+        else sweepAnim = null;
+      }
+      sweepAnim = requestAnimationFrame(frame);
+    });
+
+    // ---- Interactive Pipeline Stage Inspector ----
+    const PIPE_INFO = [
+      '<strong>Grounding DINO Base (Language-Conditioned DETR):</strong> Cross-attends text tokens with learned object queries to propose open-vocabulary boxes. Cached at <code>candidate_threshold = 0.15</code> so Raw and + Spatial Rerank evaluate identical candidate pools in a single GPU forward pass.',
+      '<strong>Word-Boundary Spatial Reranker (&lt; 1 ms CPU):</strong> Parses directional &amp; size modifiers (<code>left</code>, <code>right</code>, <code>top</code>, <code>bottom</code>, <code>largest</code>) and reranks multi-box candidates without extra GPU calls—delivering +6.2 pp on explicit-spatial RefCOCO pairs with 0% false triggers on relational prompts.',
+      '<strong>SAM 2.1 Hiera-Small (~84 ms L4):</strong> Refines the winning box into a crisp pixel mask (<code>0.994</code> mean Mask IoU on clean MuJoCo 3D) and caches mask outputs whenever reranking preserves the top-1 box.',
+      '<strong>Monocular Depth or Sensor RGB-D (25.6 ms bf16):</strong> Supports both Hugging Face <code>Depth-Anything-V2-Metric-Outdoor</code> and Apple <code>Depth Pro 2</code> (with estimated or known <code>CameraIntrinsics.fx</code>), plus exact sensor/MuJoCo depth in Oracle RGB-D mode.',
+      '<strong>The 30-Line VLA 3D Bridge (~20 ms):</strong> Picks the Euclidean distance-transform peak (<em>interior pole</em>) guaranteed to stay inside concave masks, erodes boundary pixels to prevent depth bleeding, takes trimmed-median depth, and back-projects via pinhole intrinsics to camera-frame <code>(X, Y, Z)</code> meters.'
+    ];
+    document.querySelectorAll(".pipe-node").forEach((node) => {
+      node.addEventListener("click", () => {
+        document.querySelectorAll(".pipe-node").forEach((n) => n.classList.remove("active"));
+        node.classList.add("active");
+        document.getElementById("pipe-detail").innerHTML = PIPE_INFO[Number(node.dataset.step)];
+      });
+    });
+
+    // ---- Interactive Monocular Depth Bar Chart ----
+    const DEPTH_ROWS = [
+      { name: "Oracle RGB-D (MuJoCo GT)", sub: "Sensor depth baseline", raw: 0.019, aligned: 1.9, latency: 0.1, color: "#2dd4bf" },
+      { name: "Depth Pro 2-B (known fx)", sub: "97M params · bf16 · fx=492.1px", raw: 2.322, aligned: 8.6, latency: 25.6, color: "#38bdf8" },
+      { name: "Depth Pro 2-B (est. focal)", sub: "97M params · est fx=467.6px", raw: 2.473, aligned: 8.6, latency: 40.2, color: "#818cf8" },
+      { name: "Depth Pro 2-S (known fx)", sub: "24M edge variant · bf16", raw: 3.319, aligned: 17.5, latency: 22.6, color: "#a78bfa" },
+      { name: "Depth Anything V2 (Base)", sub: "97M params · Metric-Outdoor", raw: 7.293, aligned: 21.7, latency: 73.5, color: "#f59e0b" }
+    ];
+
+    const DEPTH_META = {
+      raw: { title: "Clean Raw Monocular 3D Waypoint Error (m, Lower is Better)", max: 7.5, unit: " m", fmt: (v) => v.toFixed(3) },
+      aligned: { title: "Clean Scale-Aligned Monocular 3D Error (cm, Lower is Better)", max: 24, unit: " cm", fmt: (v) => v.toFixed(1) },
+      latency: { title: "Standalone Depth Stage Latency on NVIDIA L4 (ms, Lower is Better)", max: 80, unit: " ms", fmt: (v) => v.toFixed(1) }
+    };
+
+    function renderDepthBars(metric) {
+      const m = DEPTH_META[metric];
+      document.getElementById("depth-chart-title").textContent = m.title;
+      const container = document.getElementById("depth-bars");
+      container.innerHTML = DEPTH_ROWS.map((r) => {
+        const val = r[metric];
+        const pct = Math.max(2.5, Math.min(100, (val / m.max) * 100));
+        return `
+          <div class="bar-row">
+            <div class="bar-name">${r.name}<small>${r.sub}</small></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${r.color};"></div></div>
+            <div class="bar-val" style="color:${r.color};">${m.fmt(val)}${m.unit}</div>
+          </div>`;
+      }).join("");
+    }
+    renderDepthBars("raw");
+
+    document.querySelectorAll("#depth-metric-tabs .mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#depth-metric-tabs .mode-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderDepthBars(btn.dataset.metric);
+      });
+    });
+
+    // ---- Benchmark Table Tabs ----
+    document.querySelectorAll("#bench-tabs .mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#bench-tabs .mode-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const isRef = btn.dataset.bench === "refcoco";
+        document.getElementById("panel-refcoco").classList.toggle("panel-hidden", !isRef);
+        document.getElementById("panel-mujoco").classList.toggle("panel-hidden", isRef);
+      });
+    });
+
+    // ---- Lightbox for Robustness Figures ----
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightbox-img");
+    document.querySelectorAll(".fig-card[data-zoom]").forEach((card) => {
+      card.addEventListener("click", () => {
+        lightboxImg.src = card.dataset.zoom;
+        lightbox.classList.add("open");
+      });
+    });
+    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") lightbox.classList.remove("open");
+    });
+  </script>
+</body>
+</html>
