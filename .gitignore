@@ -16,5 +16,6 @@ data/cache/
 *.png
 !assets/*.png
 !docs/assets/*.png
+!docs/assets/samples/*.png
 .DS_Store
 Thumbs.db

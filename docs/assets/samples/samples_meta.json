@@ -1,0 +1,46 @@
+{
+  "mujoco_00": {
+    "prompt_a": "the grey rocks on the left",
+    "prompt_b": "the red ore on the right",
+    "gt_med_m": 4.79,
+    "dp2_med_m": 2.57,
+    "dav2_med_m": 12.37
+  },
+  "mujoco_hard": {
+    "prompt_a": "the red ore on the left",
+    "prompt_b": "the red ore on the right"
+  },
+  "hero_natural": {
+    "sample_id": "refcoco_COCO_train2014_000000580905",
+    "size": [
+      640,
+      481
+    ],
+    "prompt_a": "little girl",
+    "prompt_b": "green woman",
+    "dp2_est_fx": 712.1160278320312
+  },
+  "refcoco_collapse": {
+    "sample_id": "refcoco_COCO_train2014_000000578805",
+    "prompt_a": "psn boy",
+    "prompt_b": "boy in black shirt front right",
+    "failure_mode": "collapse_to_b",
+    "iou_a": 0.0,
+    "iou_b": 0.9237,
+    "size": [
+      640,
+      478
+    ]
+  },
+  "refcoco_win": {
+    "sample_id": "refcoco_COCO_train2014_000000568873",
+    "prompt": "SECOND FROM THE RIGHT",
+    "raw_mode": "low_iou",
+    "iou_before": 0.0383,
+    "iou_after": 0.9425,
+    "size": [
+      640,
+      424
+    ]
+  }
+}
