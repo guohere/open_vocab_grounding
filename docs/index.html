@@ -238,6 +238,44 @@
     .wipe-tag.accent-rose { color: var(--rose); border-color: rgba(251, 113, 133, 0.38); }
     .wipe-tag.accent-amber { color: var(--amber); border-color: rgba(245, 158, 11, 0.38); }
 
+    /* ---- Source 3D RGB Reference Picture-in-Picture ---- */
+    .rgb-pip {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 6;
+      width: 112px;
+      border-radius: 9px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(6, 8, 12, 0.85);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .rgb-pip:hover {
+      transform: scale(1.06);
+      border-color: var(--green);
+    }
+    .rgb-pip img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+    }
+    .rgb-pip-label {
+      display: block;
+      font-size: 0.62rem;
+      font-weight: 650;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+      text-align: center;
+      padding: 2px 4px;
+      background: rgba(6, 8, 12, 0.9);
+    }
+
     /* ---- Hero Filmstrip Selector ---- */
     .hero-showcase {
       max-width: 960px;
@@ -750,9 +788,10 @@
         <!-- Card A: In-Domain Locked Test Frame 0 -->
         <div class="sample-card">
           <div class="sample-card-head">
-            <span class="sample-card-title">In-Domain Test (seed=42): Zero-Shot &harr; Fine-Tuned</span>
+            <span class="sample-card-title">In-Domain Test (seed=42)</span>
             <div class="mode-tabs" id="ft-id-tabs">
-              <button class="mode-tab active" data-ftid="zs_vs_ft">Zero-Shot vs FT</button>
+              <button class="mode-tab active" data-ftid="zs_vs_ft">ZS vs FT</button>
+              <button class="mode-tab" data-ftid="rgb_vs_ft">RGB vs FT</button>
               <button class="mode-tab" data-ftid="ft_vs_gt">FT vs GT</button>
               <button class="mode-tab" data-ftid="cal_vs_ft">1-Param vs FT</button>
             </div>
@@ -765,6 +804,10 @@
               </div>
               <div class="wipe-tag left accent-amber" id="ft-id-tag-l">Zero-Shot DP2-B (2.322 m)</div>
               <div class="wipe-tag right accent-green" id="ft-id-tag-r">Fine-Tuned DP2-B (0.123 m &middot; 2.4%)</div>
+              <button class="rgb-pip" type="button" data-pip-target="ft-id-tabs" data-pip-key="rgb_vs_ft" title="Click to compare Original 3D RGB vs Fine-Tuned Depth">
+                <img src="assets/samples/ft_id0_rgb.png" alt="Original In-Domain MuJoCo 3D RGB" />
+                <span class="rgb-pip-label">Original 3D RGB</span>
+              </button>
               <div class="wipe-line"></div>
               <div class="wipe-knob" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="15 18 9 12 15 6" transform="translate(-4 0)"></polyline><polyline points="9 18 15 12 9 6" transform="translate(4 0)"></polyline></svg>
@@ -772,24 +815,32 @@
             </div>
           </div>
           <p class="sample-card-desc">
-            Switch to <strong>FT vs GT</strong> above to see how closely the fine-tuned 4.16M decoder matches ground-truth MuJoCo metric depth (<code>AbsRel = 0.024</code>, <code>5.6 cm</code> scale-aligned) at <code>25.1 ms</code>.
+            Click <strong>Original 3D RGB</strong> (or the tabs above) to compare the raw 3D quarry scene against <strong>Zero-Shot</strong>, <strong>Fine-Tuned</strong> (<code>0.123 m</code>, <code>2.4% AbsRel</code>), and <strong>MuJoCo GT</strong>.
           </p>
         </div>
 
         <!-- Card B: Unseen-Camera OOD Generalization -->
         <div class="sample-card">
           <div class="sample-card-head">
-            <span class="sample-card-title">Unseen-Camera OOD (fovy 42&ndash;62&deg;, unseen height)</span>
-            <span class="stat-chip">3.4&times; Lower OOD Error</span>
+            <span class="sample-card-title">Unseen-Camera OOD (fovy 42&ndash;62&deg;)</span>
+            <div class="mode-tabs" id="ft-ood-tabs">
+              <button class="mode-tab active" data-ftood="zs_vs_ft">ZS vs FT</button>
+              <button class="mode-tab" data-ftood="rgb_vs_ft">RGB vs FT</button>
+              <button class="mode-tab" data-ftood="ft_vs_gt">FT vs GT</button>
+            </div>
           </div>
           <div class="wipe-box" data-wipe data-scroll-wipe="true" tabindex="0">
             <div class="wipe-base ratio-43">
-              <img src="assets/samples/ft_ood0_ft_dp2b.png" alt="Fine-tuned Depth Pro 2-B on OOD camera" />
+              <img id="ft-ood-right" src="assets/samples/ft_ood0_ft_dp2b.png" alt="Fine-tuned Depth Pro 2-B on OOD camera" />
               <div class="wipe-top">
-                <img src="assets/samples/ft_ood0_zs_dp2b.png" alt="Zero-shot Depth Pro 2-B on OOD camera" />
+                <img id="ft-ood-left" src="assets/samples/ft_ood0_zs_dp2b.png" alt="Zero-shot Depth Pro 2-B on OOD camera" />
               </div>
-              <div class="wipe-tag left accent-rose">Zero-Shot OOD (1.647 m &middot; Cal: 2.237 m)</div>
-              <div class="wipe-tag right accent-green">Fine-Tuned OOD (0.489 m &middot; 9.8%)</div>
+              <div class="wipe-tag left accent-rose" id="ft-ood-tag-l">Zero-Shot OOD (1.647 m &middot; Cal: 2.237 m)</div>
+              <div class="wipe-tag right accent-green" id="ft-ood-tag-r">Fine-Tuned OOD (0.489 m &middot; 9.8%)</div>
+              <button class="rgb-pip" type="button" data-pip-target="ft-ood-tabs" data-pip-key="rgb_vs_ft" title="Click to compare Original OOD 3D RGB vs Fine-Tuned Depth">
+                <img src="assets/samples/ft_ood0_rgb.png" alt="Original OOD MuJoCo 3D RGB" />
+                <span class="rgb-pip-label">Original OOD RGB</span>
+              </button>
               <div class="wipe-line"></div>
               <div class="wipe-knob" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="15 18 9 12 15 6" transform="translate(-4 0)"></polyline><polyline points="9 18 15 12 9 6" transform="translate(4 0)"></polyline></svg>
@@ -797,7 +848,7 @@
             </div>
           </div>
           <p class="sample-card-desc">
-            On unseen camera heights (<code>1.50&ndash;3.35 m</code>) and unseen FoVs, <strong>1-param scalar calibration worsens error</strong> (<code>1.65 &rarr; 2.24 m</code>), while our fine-tuned decoder generalizes cleanly to <code>0.489 m</code>.
+            On unseen camera heights (<code>1.50&ndash;3.35 m</code>) and unseen FoVs (see lower-left OOD RGB), <strong>1-param calibration worsens error</strong> (<code>2.24 m</code>), while our fine-tuned decoder cuts error <strong>3.4&times;</strong> to <code>0.489 m</code>.
           </p>
         </div>
       </div>
@@ -845,9 +896,10 @@
         <!-- Card 1: Shared Metric Scale Shift (Clean MuJoCo) -->
         <div class="sample-card">
           <div class="sample-card-head">
-            <span class="sample-card-title">1. Sim-to-Real Metric Scale Shift (Shared 2&ndash;10.5 m Scale)</span>
+            <span class="sample-card-title">1. Sim-to-Real Scale Shift (2&ndash;10.5 m)</span>
             <div class="mode-tabs" id="metric-pair-tabs">
               <button class="mode-tab active" data-pair="dav2_vs_dp2">DAv2 vs DP2</button>
+              <button class="mode-tab" data-pair="rgb_vs_dp2">RGB vs DP2</button>
               <button class="mode-tab" data-pair="gt_vs_dp2">GT vs DP2</button>
               <button class="mode-tab" data-pair="gt_vs_dav2">GT vs DAv2</button>
             </div>
@@ -860,6 +912,10 @@
               </div>
               <div class="wipe-tag left accent-amber" id="metric-tag-l">DAv2 (med 12.4 m &middot; dark/far)</div>
               <div class="wipe-tag right accent-blue" id="metric-tag-r">Depth Pro 2-B (med 2.6 m)</div>
+              <button class="rgb-pip" type="button" data-pip-target="metric-pair-tabs" data-pip-key="rgb_vs_dp2" title="Click to compare Original 3D RGB vs Depth Pro 2">
+                <img src="assets/samples/mujoco_00_rgb.png" alt="Original MuJoCo 3D RGB" />
+                <span class="rgb-pip-label">Original 3D RGB</span>
+              </button>
               <div class="wipe-line"></div>
               <div class="wipe-knob" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="15 18 9 12 15 6" transform="translate(-4 0)"></polyline><polyline points="9 18 15 12 9 6" transform="translate(4 0)"></polyline></svg>
@@ -875,16 +931,24 @@
         <div class="sample-card">
           <div class="sample-card-head">
             <span class="sample-card-title">2. Gaussian Blur Collapse (sev 2)</span>
-            <span class="stat-chip">9.7&times; Lower Aligned Error</span>
+            <div class="mode-tabs" id="blur-pair-tabs">
+              <button class="mode-tab active" data-blur="dav2_vs_dp2">DAv2 vs DP2</button>
+              <button class="mode-tab" data-blur="rgb_vs_dp2">Blur RGB vs DP2</button>
+              <button class="mode-tab" data-blur="rgb_vs_dav2">Blur RGB vs DAv2</button>
+            </div>
           </div>
           <div class="wipe-box" data-wipe data-scroll-wipe="true" tabindex="0">
             <div class="wipe-base ratio-43">
-              <img src="assets/samples/mujoco_blur_depth_dp2.png" alt="Depth Pro 2 under Gaussian blur" />
+              <img id="blur-right" src="assets/samples/mujoco_blur_depth_dp2.png" alt="Depth Pro 2 under Gaussian blur" />
               <div class="wipe-top">
-                <img src="assets/samples/mujoco_blur_depth_dav2.png" alt="Depth Anything V2 under Gaussian blur" />
+                <img id="blur-left" src="assets/samples/mujoco_blur_depth_dav2.png" alt="Depth Anything V2 under Gaussian blur" />
               </div>
-              <div class="wipe-tag left accent-rose">DAv2 Blur (1.085 m &middot; inverted holes)</div>
-              <div class="wipe-tag right accent-green">Depth Pro 2-B Blur (0.112 m)</div>
+              <div class="wipe-tag left accent-rose" id="blur-tag-l">DAv2 Blur (1.085 m &middot; inverted holes)</div>
+              <div class="wipe-tag right accent-green" id="blur-tag-r">Depth Pro 2-B Blur (0.112 m)</div>
+              <button class="rgb-pip" type="button" data-pip-target="blur-pair-tabs" data-pip-key="rgb_vs_dp2" title="Click to compare Blurred 3D RGB vs Depth Pro 2">
+                <img src="assets/samples/mujoco_blur_rgb.png" alt="Blurred MuJoCo 3D RGB" />
+                <span class="rgb-pip-label">Blurred 3D RGB</span>
+              </button>
               <div class="wipe-line"></div>
               <div class="wipe-knob" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="15 18 9 12 15 6" transform="translate(-4 0)"></polyline><polyline points="9 18 15 12 9 6" transform="translate(4 0)"></polyline></svg>
@@ -1214,6 +1278,7 @@ python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_
       };
 
       box.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".rgb-pip")) return;
         inst.userControlled = true;
         inst.stopAuto();
         inst.dragging = true;
@@ -1368,11 +1433,15 @@ python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_
       });
     });
 
-    // ---- Fine-Tuning In-Domain Pair Toggle ----
+    // ---- Fine-Tuning In-Domain & OOD Pair Toggles ----
     const FT_ID_PAIRS = {
       zs_vs_ft: {
         l: "assets/samples/ft_id0_zs_dp2b.png", r: "assets/samples/ft_id0_ft_dp2b.png",
         tl: "Zero-Shot DP2-B (2.322 m)", tr: "Fine-Tuned DP2-B (0.123 m · 2.4%)"
+      },
+      rgb_vs_ft: {
+        l: "assets/samples/ft_id0_rgb.png", r: "assets/samples/ft_id0_ft_dp2b.png",
+        tl: "Original 3D MuJoCo RGB", tr: "Fine-Tuned DP2-B (0.123 m · 2.4%)"
       },
       ft_vs_gt: {
         l: "assets/samples/ft_id0_gt.png", r: "assets/samples/ft_id0_ft_dp2b.png",
@@ -1395,11 +1464,41 @@ python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_
       });
     });
 
-    // ---- Shared Metric Scale Pair Toggle (Card 1) ----
+    const FT_OOD_PAIRS = {
+      zs_vs_ft: {
+        l: "assets/samples/ft_ood0_zs_dp2b.png", r: "assets/samples/ft_ood0_ft_dp2b.png",
+        tl: "Zero-Shot OOD (1.647 m · Cal: 2.237 m)", tr: "Fine-Tuned OOD (0.489 m · 9.8%)"
+      },
+      rgb_vs_ft: {
+        l: "assets/samples/ft_ood0_rgb.png", r: "assets/samples/ft_ood0_ft_dp2b.png",
+        tl: "Original OOD 3D RGB (unseen cam)", tr: "Fine-Tuned OOD (0.489 m · 9.8%)"
+      },
+      ft_vs_gt: {
+        l: "assets/samples/ft_ood0_gt.png", r: "assets/samples/ft_ood0_ft_dp2b.png",
+        tl: "MuJoCo OOD GT Depth (0.013 m)", tr: "Fine-Tuned OOD (0.489 m · 9.8%)"
+      }
+    };
+    document.querySelectorAll("#ft-ood-tabs .mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#ft-ood-tabs .mode-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = FT_OOD_PAIRS[btn.dataset.ftood];
+        document.getElementById("ft-ood-left").src = p.l;
+        document.getElementById("ft-ood-right").src = p.r;
+        document.getElementById("ft-ood-tag-l").textContent = p.tl;
+        document.getElementById("ft-ood-tag-r").textContent = p.tr;
+      });
+    });
+
+    // ---- Shared Metric Scale & Blur Pair Toggles ----
     const METRIC_PAIRS = {
       dav2_vs_dp2: {
         l: "assets/samples/mujoco_00_depth_dav2_metric.png", r: "assets/samples/mujoco_00_depth_dp2_metric.png",
         tl: "DAv2 (med 12.4 m · dark/far)", tr: "Depth Pro 2-B (med 2.6 m)"
+      },
+      rgb_vs_dp2: {
+        l: "assets/samples/mujoco_00_rgb.png", r: "assets/samples/mujoco_00_depth_dp2_metric.png",
+        tl: "Original 3D MuJoCo RGB", tr: "Depth Pro 2-B (med 2.6 m)"
       },
       gt_vs_dp2: {
         l: "assets/samples/mujoco_00_depth_gt_metric.png", r: "assets/samples/mujoco_00_depth_dp2_metric.png",
@@ -1419,6 +1518,46 @@ python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_
         document.getElementById("metric-right").src = p.r;
         document.getElementById("metric-tag-l").textContent = p.tl;
         document.getElementById("metric-tag-r").textContent = p.tr;
+      });
+    });
+
+    const BLUR_PAIRS = {
+      dav2_vs_dp2: {
+        l: "assets/samples/mujoco_blur_depth_dav2.png", r: "assets/samples/mujoco_blur_depth_dp2.png",
+        tl: "DAv2 Blur (1.085 m · inverted holes)", tr: "Depth Pro 2-B Blur (0.112 m)"
+      },
+      rgb_vs_dp2: {
+        l: "assets/samples/mujoco_blur_rgb.png", r: "assets/samples/mujoco_blur_depth_dp2.png",
+        tl: "Blurred 3D RGB (sev 2)", tr: "Depth Pro 2-B Blur (0.112 m)"
+      },
+      rgb_vs_dav2: {
+        l: "assets/samples/mujoco_blur_rgb.png", r: "assets/samples/mujoco_blur_depth_dav2.png",
+        tl: "Blurred 3D RGB (sev 2)", tr: "DAv2 Blur (1.085 m · inverted holes)"
+      }
+    };
+    document.querySelectorAll("#blur-pair-tabs .mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#blur-pair-tabs .mode-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = BLUR_PAIRS[btn.dataset.blur];
+        document.getElementById("blur-left").src = p.l;
+        document.getElementById("blur-right").src = p.r;
+        document.getElementById("blur-tag-l").textContent = p.tl;
+        document.getElementById("blur-tag-r").textContent = p.tr;
+      });
+    });
+
+    // Clicking any lower-left Original 3D RGB PiP thumbnail switches its card straight to RGB vs Depth!
+    document.querySelectorAll(".rgb-pip").forEach((pip) => {
+      pip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const tabBar = document.getElementById(pip.dataset.pipTarget);
+        if (!tabBar) return;
+        const key = pip.dataset.pipKey;
+        const match = Array.from(tabBar.querySelectorAll(".mode-tab")).find(
+          (b) => Object.values(b.dataset).includes(key)
+        );
+        if (match) match.click();
       });
     });
 

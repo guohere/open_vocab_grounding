@@ -21,10 +21,10 @@ A modular language-to-3D waypoint perception pipeline (**Grounding DINO → Spat
 
 ### Visual Proof *(interactive draggable sliders on the [Project Page](https://guohere.github.io/open_vocab_grounding/))*
 
-| Zero-Shot vs. Fine-Tuned `Depth Pro 2-B` (Shared `2–10.5 m` Scale) | RefCOCO Spatial Rerank Win (`"SECOND FROM THE RIGHT"`) |
+| Original 3D RGB → Zero-Shot → Fine-Tuned `Depth Pro 2-B` | RefCOCO Spatial Rerank Win (`"SECOND FROM THE RIGHT"`) |
 | :---: | :---: |
-| ![Zero-shot Depth Pro 2](docs/assets/samples/ft_id0_zs_dp2b.png) ![Fine-tuned Depth Pro 2](docs/assets/samples/ft_id0_ft_dp2b.png) | ![Raw Grounding DINO failure](docs/assets/samples/refcoco_win_raw.png) ![Spatial Rerank recovery](docs/assets/samples/refcoco_win_reranked.png) |
-| **Zero-Shot (`2.32 m`) → Decoder Fine-Tuned (`0.12 m`, `2.4% AbsRel`)** | **Raw DINO (`IoU 0.04`) → + Spatial Rerank (`IoU 0.94`)** |
+| ![Original MuJoCo 3D RGB](docs/assets/samples/ft_id0_rgb.png) ![Zero-shot Depth Pro 2](docs/assets/samples/ft_id0_zs_dp2b.png) ![Fine-tuned Depth Pro 2](docs/assets/samples/ft_id0_ft_dp2b.png) | ![Raw Grounding DINO failure](docs/assets/samples/refcoco_win_raw.png) ![Spatial Rerank recovery](docs/assets/samples/refcoco_win_reranked.png) |
+| **3D RGB → Zero-Shot (`2.32 m`) → Fine-Tuned (`0.12 m`, `2.4% AbsRel`)** | **Raw DINO (`IoU 0.04`) → + Spatial Rerank (`IoU 0.94`)** |
 
 ---
 
