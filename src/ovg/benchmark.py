@@ -119,7 +119,7 @@ class CounterfactualBenchmarkRunner:
                     severity=cond.severity,
                     seed=self.seed + c_idx * 1000 + s_idx,
                 )
-                mono_depth, mono_ms = (
+                mono_depth, _ = (
                     self._estimate_mono_depth_once(corrupted_img)
                     if (self.pipeline.depth_estimator is not None and depth_mode != "oracle_rgbd")
                     else (None, 0.0)

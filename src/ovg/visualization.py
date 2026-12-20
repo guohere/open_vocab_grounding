@@ -26,7 +26,7 @@ def render_grounding_overlay(
 ) -> Image.Image:
     """Render bounding box, translucent mask, interior target crosshair, and 3D waypoint HUD."""
     rgb = np.asarray(image.convert("RGB")).copy()
-    h, w, _ = rgb.shape
+    _, w, _ = rgb.shape
 
     # 1. Translucent segmentation mask + crisp contour
     if result.segmentation is not None and result.segmentation.area_px > 0:

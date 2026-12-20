@@ -1,0 +1,80 @@
+services:
+  mlflow:
+    build:
+      context: .
+      target: cpu
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri file:///mlruns
+      --default-artifact-root file:///mlruns
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlruns
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  benchmark-cpu:
+    build:
+      context: .
+      target: cpu
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - WANDB_API_KEY=${WANDB_API_KEY:-}
+    volumes:
+      - ./outputs:/app/outputs
+    command: >
+      python scripts/run_benchmark.py
+      --backend mock
+      --num-samples 12
+      --ablation-compare
+      --tracker mlflow
+      --experiment-name open-vocab-grounding
+      --output-dir /app/outputs/docker_cpu
+
+  benchmark-gpu:
+    profiles: ["gpu"]
+    build:
+      context: .
+      target: gpu
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - WANDB_API_KEY=${WANDB_API_KEY:-}
+      - MUJOCO_GL=egl
+    volumes:
+      - ./outputs:/app/outputs
+      - ./data:/app/data
+      - hf-cache:/cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: >
+      python scripts/run_benchmark.py
+      --backend grounding_dino
+      --refcoco
+      --num-samples 100
+      --min-explicit-spatial 50
+      --ablation-compare
+      --candidate-threshold 0.15
+      --box-threshold 0.15
+      --tracker mlflow
+      --experiment-name open-vocab-grounding
+      --output-dir /app/outputs/docker_gpu_refcoco
+
+volumes:
+  hf-cache:

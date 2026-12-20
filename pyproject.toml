@@ -29,8 +29,13 @@ gpu = [
 rfdetr = [
     "rfdetr>=1.0",
 ]
+tracking = [
+    "mlflow>=2.16",
+    "wandb>=0.18",
+]
 dev = [
     "pytest>=8.0",
+    "ruff>=0.6",
 ]
 
 [tool.setuptools.packages.find]
@@ -39,3 +44,16 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*.py" = ["E402"]
+"app/*.py" = ["E402"]
+"tests/*.py" = ["E402"]

@@ -24,6 +24,12 @@ from ovg.detectors import (
 )
 from ovg.pipeline import OpenVocabGroundingPipeline
 from ovg.segmenters import BaseSegmenter, LocalContrastSegmenter, SAM2Segmenter
+from ovg.tracking import (
+    ExperimentTracker,
+    flatten_ablation_metrics,
+    flatten_report_metrics,
+    get_git_sha,
+)
 from ovg.types import (
     BoundingBox,
     CameraIntrinsics,
@@ -45,6 +51,7 @@ __all__ = [
     "CounterfactualSample",
     "DepthAnythingV2Estimator",
     "Detection",
+    "ExperimentTracker",
     "GroundingDINODetector",
     "GroundingResult",
     "GroundTruthDepthEstimator",
@@ -62,6 +69,9 @@ __all__ = [
     "camera_to_robot_base",
     "compute_mask_target_pixel",
     "estimate_robust_mask_depth",
+    "flatten_ablation_metrics",
+    "flatten_report_metrics",
+    "get_git_sha",
     "mask_to_3d_waypoint",
     "project_3d_to_pixel",
 ]

@@ -34,6 +34,7 @@ from ovg.depth import DepthAnythingV2Estimator, SyntheticPlanarDepthEstimator
 from ovg.detectors import GroundingDINODetector, RFDETRDetector, SpatialColorMockDetector
 from ovg.pipeline import DepthMode, OpenVocabGroundingPipeline
 from ovg.segmenters import LocalContrastSegmenter, SAM2Segmenter
+from ovg.tracking import ExperimentTracker
 
 
 def build_pipeline(
@@ -161,6 +162,26 @@ def main() -> None:
     parser.add_argument("--ablation-compare", action="store_true")
     parser.add_argument("--warmup-iters", type=int, default=2)
     parser.add_argument("--output-dir", type=str, default="outputs/benchmark")
+    parser.add_argument(
+        "--tracker",
+        choices=["none", "mlflow", "wandb"],
+        default="none",
+        help="Optional experiment tracker backend (requires `mlflow` or `wandb` installed).",
+    )
+    parser.add_argument("--experiment-name", type=str, default="open-vocab-grounding")
+    parser.add_argument("--run-name", type=str, default=None)
+    parser.add_argument(
+        "--tracking-uri",
+        type=str,
+        default=None,
+        help="Optional MLflow tracking URI (defaults to MLFLOW_TRACKING_URI or local ./mlruns).",
+    )
+    parser.add_argument(
+        "--wandb-project",
+        type=str,
+        default=None,
+        help="Optional Weights & Biases project name (defaults to --experiment-name).",
+    )
     args = parser.parse_args()
 
     if args.manifest:
@@ -197,32 +218,69 @@ def main() -> None:
         depth_mode=args.depth_mode,
     )
     runner = CounterfactualBenchmarkRunner(pipe)
+    dataset_label = (
+        f"manifest:{Path(args.manifest).parent.name}"
+        if args.manifest
+        else ("refcoco" if args.refcoco else "synthetic_quarry")
+    )
+    run_name = args.run_name or f"{args.backend}-{dataset_label}-n{len(samples)}"
+    run_params = {
+        "backend": args.backend,
+        "dataset": dataset_label,
+        "num_samples": len(samples),
+        "gdino_model": args.gdino_model if args.backend == "grounding_dino" else "n/a",
+        "sam_model": args.sam_model if args.backend != "mock" else "local_contrast",
+        "depth_model": depth_model if args.backend != "mock" else "synthetic_planar",
+        "depth_mode": args.depth_mode,
+        "box_threshold": args.box_threshold,
+        "candidate_threshold": args.candidate_threshold,
+        "point_strategy": args.point_strategy,
+        "severity": args.severity,
+        "ablation_compare": args.ablation_compare,
+        "spatial_rerank": args.spatial_rerank,
+    }
 
-    if args.ablation_compare:
-        res = runner.run_cached_spatial_ablation(
-            samples=samples,
-            conditions=conditions,
-            output_dir=out_root,
-            candidate_threshold=args.candidate_threshold,
-            box_threshold=args.box_threshold,
-            depth_mode=args.depth_mode,
-            run_depth=not args.refcoco,
-            warmup_iters=args.warmup_iters,
-        )
-        print_summary_table(f"{args.backend} | raw_detector", res["raw"])
-        print_summary_table(f"{args.backend} | spatial_reranked", res["spatial"])
-        print("\nAblation Delta:", res["ablation_comparison"])
-    else:
-        report = runner.run(
-            samples=samples,
-            conditions=conditions,
-            output_dir=out_root,
-            depth_mode=args.depth_mode,
-            warmup_iters=args.warmup_iters,
-        )
-        print_summary_table(f"{args.backend} (spatial_rerank={args.spatial_rerank})", report)
+    with ExperimentTracker(
+        tracker=args.tracker,
+        experiment_name=args.experiment_name,
+        run_name=run_name,
+        tracking_uri=args.tracking_uri,
+        wandb_project=args.wandb_project,
+        tags={"backend": args.backend, "dataset": dataset_label},
+    ) as tracker:
+        if args.ablation_compare:
+            res = runner.run_cached_spatial_ablation(
+                samples=samples,
+                conditions=conditions,
+                output_dir=out_root,
+                candidate_threshold=args.candidate_threshold,
+                box_threshold=args.box_threshold,
+                depth_mode=args.depth_mode,
+                run_depth=not args.refcoco,
+                warmup_iters=args.warmup_iters,
+            )
+            print_summary_table(f"{args.backend} | raw_detector", res["raw"])
+            print_summary_table(f"{args.backend} | spatial_reranked", res["spatial"])
+            print("\nAblation Delta:", res["ablation_comparison"])
+            tracker.log_benchmark_run(res, params=run_params, output_dir=out_root, is_ablation=True)
+        else:
+            report = runner.run(
+                samples=samples,
+                conditions=conditions,
+                output_dir=out_root,
+                depth_mode=args.depth_mode,
+                warmup_iters=args.warmup_iters,
+            )
+            print_summary_table(
+                f"{args.backend} (spatial_rerank={args.spatial_rerank})", report
+            )
+            tracker.log_benchmark_run(
+                report, params=run_params, output_dir=out_root, is_ablation=False
+            )
 
     print(f"\nSaved JSON, CSV, charts & visual overlays to: {out_root.resolve()}")
+    if args.tracker != "none":
+        print(f"Logged run '{run_name}' to tracker: {args.tracker}")
 
 
 if __name__ == "__main__":

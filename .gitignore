@@ -9,6 +9,9 @@ dist/
 build/
 outputs/
 results/
+mlruns/
+mlflow.db
+wandb/
 data/cache/
 *.png
 !assets/*.png

@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  lint-test-smoke:
+    name: Lint, Unit Tests & MLflow Regression Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install CPU dependencies, MLflow, and Ruff
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r requirements.txt
+          pip install "mlflow>=2.16" "ruff>=0.6"
+          pip install --no-deps -e .
+
+      - name: Lint with Ruff
+        run: ruff check src scripts app tests
+
+      - name: Run unit and integration tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Run end-to-end mock ablation + MLflow tracking regression gate
+        run: |
+          python scripts/run_benchmark.py \
+            --backend mock \
+            --num-samples 6 \
+            --ablation-compare \
+            --tracker mlflow \
+            --experiment-name ci-smoke \
+            --tracking-uri file:./mlruns \
+            --output-dir outputs/ci_smoke
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import mlflow
+
+          out = Path("outputs/ci_smoke")
+          spa = json.loads((out / "spatial_reranked" / "results.json").read_text())
+          delta = json.loads((out / "ablation_comparison.json").read_text())
+
+          clean = spa["summary_by_condition"]["clean"]
+          assert clean["counterfactual_switch_acc"] >= 0.90, f"Clean CSA regressed: {clean}"
+          assert clean["mean_waypoint_err_oracle_rgbd_m"] < 0.25, f"Oracle 3D regressed: {clean}"
+          assert delta["net_pair_gain"] > 0, f"Expected positive spatial rerank gain: {delta}"
+          assert (out / "spatial_reranked" / "robustness_chart.png").stat().st_size > 1000
+
+          mlflow.set_tracking_uri("file:./mlruns")
+          exp = mlflow.get_experiment_by_name("ci-smoke")
+          assert exp is not None, "MLflow experiment 'ci-smoke' was not created"
+          runs = mlflow.search_runs(experiment_ids=[exp.experiment_id])
+          assert len(runs) >= 1, "No MLflow runs logged during CI smoke benchmark"
+          assert "metrics.ablation/net_pair_gain" in runs.columns, f"Missing expected metric column: {runs.columns.tolist()}"
+          print(f"CI regression gate PASSED: clean CSA={clean['counterfactual_switch_acc']:.2%}, net_pair_gain={delta['net_pair_gain']}, mlflow_runs={len(runs)}")
+          PY
+
+      - name: Upload CI benchmark artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-smoke-benchmark
+          path: outputs/ci_smoke
+          retention-days: 14
+
+  docker-cpu-build:
+    name: Docker CPU Build & Container Smoke Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build CPU Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: cpu
+          load: true
+          tags: ovg:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run unit tests & MLflow smoke test inside container
+        run: |
+          docker run --rm ovg:ci python -m unittest discover -s tests -v
+          docker run --rm ovg:ci python scripts/run_benchmark.py \
+            --backend mock \
+            --num-samples 4 \
+            --ablation-compare \
+            --tracker mlflow \
+            --tracking-uri file:/tmp/mlruns \
+            --output-dir /tmp/ci_out

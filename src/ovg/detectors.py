@@ -401,7 +401,7 @@ class SpatialColorMockDetector(BaseDetector):
         text_threshold: float = 0.20,
     ) -> list[Detection]:
         rgb_np = np.asarray(image.convert("RGB"))
-        h, w, _ = rgb_np.shape
+        _, w, _ = rgb_np.shape
         blobs = self._extract_blobs(rgb_np)
         if not blobs:
             return []

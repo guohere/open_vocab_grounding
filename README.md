@@ -1,5 +1,7 @@
 # Open-Vocabulary Grounding, Segmentation & Language-to-3D Coords
 
+[![CI](https://github.com/guohere/open_vocab_grounding/actions/workflows/ci.yml/badge.svg)](https://github.com/guohere/open_vocab_grounding/actions/workflows/ci.yml)
+
 A modular vision-language grounding & robustness lab connecting open-vocabulary detection (**Grounding DINO**), promptable pixel segmentation (**SAM 2.1**), and metric depth projection (**Depth Anything V2** / **MuJoCo RGB-D**) into **3D VLA target waypoints**—evaluated with a **Counterfactual Spatial Grounding Benchmark** across **400 natural-image RefCOCO pairs** and **200 real 3D MuJoCo quarry RGB-D pairs** on an NVIDIA L4 GPU.
 
 ---
@@ -113,6 +115,10 @@ Rendered with headless MuJoCo (`scripts/export_mujoco_quarry_manifest.py`, true 
 
 ```text
 open_vocabulary_grounding/
+├── .github/workflows/
+│   └── ci.yml            # GitHub Actions: Ruff lint, unit tests, MLflow regression gate, Docker CPU build
+├── Dockerfile            # Multi-target reproducible container (`cpu` slim + `gpu` PyTorch 2.14 / CUDA 12.6)
+├── docker-compose.yml    # One-command MLflow Tracking UI (localhost:5000) + CPU/GPU benchmark runners
 ├── assets/               # Verified Colab L4 diagnostic overlays, robustness charts & compact JSONs
 ├── src/ovg/
 │   ├── types.py          # Dataclasses: BoundingBox, Detection, TargetWaypoint3D, etc.
@@ -125,20 +131,21 @@ open_vocabulary_grounding/
 │   ├── metrics.py        # Dual-mode 3D errors, AbsRel, CSA, 6-way failure taxonomy, trigger rates
 │   ├── datasets.py       # Synthetic CPU tests, custom JSONL sim loader, stratified RefCOCO loader
 │   ├── visualization.py  # Overlays, Turbo depth maps, side-by-side counterfactual panels, charts
-│   └── benchmark.py      # Single-pass cached spatial ablation runner + JSON/CSV/chart exports
+│   ├── benchmark.py      # Single-pass cached spatial ablation runner + JSON/CSV/chart exports
+│   └── tracking.py       # Optional MLflow & Weights & Biases (`--tracker none|mlflow|wandb`) adapter
 ├── scripts/
 │   ├── export_mujoco_quarry_manifest.py  # Export 3D MuJoCo quarry RGB-D + masks into manifest.jsonl
-│   └── run_benchmark.py                  # CLI for single runs & cached dual-mode ablations
+│   └── run_benchmark.py                  # CLI for single runs, cached ablations & experiment tracking
 ├── app/
 │   └── gradio_app.py                     # 2-tab Gradio demonstrator
 ├── notebooks/
 │   └── project3_colab_gpu.ipynb          # Colab L4 GPU notebook (40 MuJoCo 3D + N=100 RefCOCO)
-└── tests/                                # 14 CPU unit & integration tests
+└── tests/                                # 19 CPU unit & integration tests (incl. tracking tests)
 ```
 
 ---
 
-## Reproducibility & Quickstart
+## Reproducibility, Docker & Experiment Tracking
 
 ### 1. Local CPU Unit Tests & Smoke Ablation
 
@@ -147,7 +154,35 @@ python -m unittest discover -s tests -v
 python scripts/run_benchmark.py --backend mock --ablation-compare --output-dir outputs/local_ablation
 ```
 
-### 2. Reproduce Full L4 GPU Benchmarks (`40` MuJoCo 3D + `N = 100` RefCOCO)
+### 2. Optional Experiment Tracking (MLflow & Weights & Biases)
+
+`mlflow` and `wandb` are optional dependencies (`pip install -e ".[tracking]"`). Log all run parameters, per-condition/per-subset metrics, CSV/JSON reports, and PNG charts directly from the CLI:
+
+```bash
+# Local offline MLflow tracking (writes to ./mlruns; view via `mlflow ui`)
+python scripts/run_benchmark.py --backend mock --ablation-compare \
+  --tracker mlflow --experiment-name open-vocab-grounding --output-dir outputs/mlflow_run
+
+# Weights & Biases cloud tracking (set WANDB_API_KEY)
+python scripts/run_benchmark.py --backend mock --ablation-compare \
+  --tracker wandb --wandb-project open-vocab-grounding --output-dir outputs/wandb_run
+```
+
+### 3. Reproducible Docker Containers & Compose Stack
+
+```bash
+# Launch MLflow UI (http://localhost:5000) + containerized CPU ablation benchmark
+docker compose up --build
+
+# Or build standalone CPU / CUDA GPU images directly
+docker build --target cpu -t ovg:cpu .
+docker build --target gpu -t ovg:gpu .
+
+# Run full N=100 RefCOCO ablation on an NVIDIA GPU host with cached HF weights + MLflow
+docker compose --profile gpu up --build benchmark-gpu
+```
+
+### 4. Reproduce Full L4 GPU Benchmarks (`40` MuJoCo 3D + `N = 100` RefCOCO)
 
 ```bash
 pip install -r requirements-colab.txt mujoco
