@@ -225,6 +225,8 @@ class TestDepthPro2(unittest.TestCase):
         mock_cls.assert_called_once_with(
             model_variant="depthpro2-s",
             use_known_focal=True,
+            checkpoint_path=None,
+            scale_factor=1.0,
         )
 
 

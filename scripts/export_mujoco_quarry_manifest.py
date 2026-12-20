@@ -119,8 +119,19 @@ def export_mujoco_dataset(
     prompt_a: str = "the grey rocks on the left",
     prompt_b: str = "the red ore on the right",
     seed: int = 42,
+    split_mode: str = "in_domain",
+    light_jitter: bool = False,
 ) -> Path:
-    """Render 3D RGB + metric depth + exact segmentation masks from MuJoCo into manifest.jsonl."""
+    """Render 3D RGB + metric depth + exact segmentation masks from MuJoCo into manifest.jsonl.
+
+    Args:
+        split_mode:
+            - "in_domain": Exact locked benchmark camera distribution (fovy=52 deg,
+              cam_z in [2.0, 2.7]m). Preserves exact bit-for-bit reproducibility for seed=42.
+            - "ood_camera": Out-of-distribution camera geometry with unseen vertical FoV
+              (42-62 deg -> hfov ~54-77 deg), unseen camera elevation (1.55-3.25m), wider
+              lateral/range shifts, and varied lighting to test true 3D generalization.
+    """
     # Default to EGL headless rendering on Linux/Colab if unset
     if os.name != "nt" and "MUJOCO_GL" not in os.environ:
         os.environ["MUJOCO_GL"] = "egl"
@@ -173,6 +184,7 @@ def export_mujoco_dataset(
     cone_body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "distractor_cone")
     mat_a_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_MATERIAL, "grey_rock_mat")
     mat_b_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_MATERIAL, "red_ore_mat")
+    sun_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_LIGHT, "sun")
 
     rgb_renderer = mujoco.Renderer(model, height=height, width=width)
     depth_renderer = mujoco.Renderer(model, height=height, width=width)
@@ -220,13 +232,45 @@ def export_mujoco_dataset(
                 pa, pb = prompt_a, prompt_b
                 domain = "mujoco_quarry_custom"
 
-            # Mild camera position jitter so DepthAnythingV2 sees diverse 3D perspectives
+            # Camera & lighting randomization
+            frame_hfov_deg = hfov_deg
             if xml_path is None:
-                model.cam_pos[cam_id] = [
-                    float(rng.uniform(-0.35, 0.35)),
-                    float(rng.uniform(-3.6, -2.8)),
-                    float(rng.uniform(2.0, 2.7)),
-                ]
+                if split_mode == "ood_camera":
+                    # Sample unseen camera elevation (either lower or higher than [2.0, 2.7]m)
+                    cam_z = (
+                        float(rng.uniform(1.50, 1.90))
+                        if idx % 2 == 0
+                        else float(rng.uniform(2.85, 3.35))
+                    )
+                    # Sample unseen fovy (outside 52 deg -> hfov ~55 deg or ~76 deg)
+                    frame_fovy = (
+                        float(rng.uniform(42.0, 46.0))
+                        if (idx // 2) % 2 == 0
+                        else float(rng.uniform(58.0, 62.0))
+                    )
+                    model.cam_fovy[cam_id] = frame_fovy
+                    frame_hfov_deg = compute_hfov_from_fovy(frame_fovy, width, height)
+                    model.cam_pos[cam_id] = [
+                        float(rng.uniform(-0.70, 0.70)),
+                        float(rng.uniform(-4.0, -2.55)),
+                        cam_z,
+                    ]
+                    domain = "mujoco_quarry_ood_camera"
+                else:
+                    model.cam_pos[cam_id] = [
+                        float(rng.uniform(-0.35, 0.35)),
+                        float(rng.uniform(-3.6, -2.8)),
+                        float(rng.uniform(2.0, 2.7)),
+                    ]
+
+                if (light_jitter or split_mode == "ood_camera") and sun_id >= 0:
+                    model.light_pos[sun_id] = [
+                        float(rng.uniform(-5.0, 5.0)),
+                        float(rng.uniform(-5.5, -1.5)),
+                        float(rng.uniform(5.5, 10.0)),
+                    ]
+                    shade = float(rng.uniform(0.75, 1.05))
+                    model.light_diffuse[sun_id] = [0.95 * shade, 0.92 * shade, 0.86 * shade]
 
             mujoco.mj_forward(model, data)
 
@@ -263,7 +307,7 @@ def export_mujoco_dataset(
                 "sample_id": f"mujoco_{stem}",
                 "image_path": rgb_rel,
                 "depth_path": depth_rel,
-                "hfov_deg": round(hfov_deg, 3),
+                "hfov_deg": round(frame_hfov_deg, 3),
                 "domain": domain,
                 "prompt_a": pa,
                 "box_a": box_a,
@@ -296,6 +340,17 @@ def main() -> None:
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--split-mode",
+        choices=["in_domain", "ood_camera"],
+        default="in_domain",
+        help="Use 'ood_camera' for unseen camera height + unseen fovy generalization test split.",
+    )
+    parser.add_argument(
+        "--light-jitter",
+        action="store_true",
+        help="Randomize directional sun position/intensity (for train/val splits).",
+    )
     parser.add_argument("--output-dir", type=str, default="data/mujoco_quarry")
     args = parser.parse_args()
 
@@ -311,6 +366,8 @@ def main() -> None:
         prompt_a=args.prompt_a,
         prompt_b=args.prompt_b,
         seed=args.seed,
+        split_mode=args.split_mode,
+        light_jitter=args.light_jitter,
     )
 
 

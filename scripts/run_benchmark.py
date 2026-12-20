@@ -49,11 +49,15 @@ def build_depth_estimator(
     depth_pro_variant: str = "depthpro2-b",
     use_known_focal: bool = False,
     backend: str = "grounding_dino",
+    depth_checkpoint: str | None = None,
+    depth_scale_factor: float = 1.0,
 ) -> BaseDepthEstimator:
     if depth_backend == "depth_pro_2":
         return DepthPro2Estimator(
             model_variant=depth_pro_variant,
             use_known_focal=use_known_focal,
+            checkpoint_path=depth_checkpoint,
+            scale_factor=depth_scale_factor,
         )
     if depth_backend == "depth_anything_v2":
         if backend == "mock" or not depth_model:
@@ -75,6 +79,8 @@ def build_pipeline(
     depth_backend: str = "depth_anything_v2",
     depth_pro_variant: str = "depthpro2-b",
     use_known_focal: bool = False,
+    depth_checkpoint: str | None = None,
+    depth_scale_factor: float = 1.0,
 ) -> OpenVocabGroundingPipeline:
     if backend == "mock":
         detector = SpatialColorMockDetector(ignore_spatial=True)
@@ -94,6 +100,8 @@ def build_pipeline(
         depth_pro_variant=depth_pro_variant,
         use_known_focal=use_known_focal,
         backend=backend,
+        depth_checkpoint=depth_checkpoint,
+        depth_scale_factor=depth_scale_factor,
     )
 
     return OpenVocabGroundingPipeline(
@@ -187,6 +195,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Forward known CameraIntrinsics.fx to Depth Pro 2 instead of estimating FOV.",
     )
     parser.add_argument(
+        "--depth-checkpoint",
+        type=str,
+        default=None,
+        help="Optional path to a fine-tuned Depth Pro 2 decoder checkpoint (.pt).",
+    )
+    parser.add_argument(
+        "--depth-scale-factor",
+        type=float,
+        default=1.0,
+        help="Optional 1-parameter scalar calibration multiplier alpha applied to Depth Pro 2.",
+    )
+    parser.add_argument(
         "--depth-mode",
         choices=["monocular_rgb", "oracle_rgbd", "auto"],
         default="monocular_rgb",
@@ -265,6 +285,8 @@ def main(argv: list[str] | None = None) -> None:
         depth_backend=args.depth_backend,
         depth_pro_variant=args.depth_pro_variant,
         use_known_focal=args.use_known_focal,
+        depth_checkpoint=args.depth_checkpoint,
+        depth_scale_factor=args.depth_scale_factor,
     )
     runner = CounterfactualBenchmarkRunner(pipe)
     dataset_label = (

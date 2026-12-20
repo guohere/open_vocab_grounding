@@ -145,6 +145,8 @@ class DepthPro2Estimator(BaseDepthEstimator):
         precision: Any = None,
         min_depth_m: float = 0.1,
         max_depth_m: float = 100.0,
+        checkpoint_path: str | Path | None = None,
+        scale_factor: float = 1.0,
         model: Any = None,
         transform: Any = None,
     ) -> None:
@@ -160,16 +162,21 @@ class DepthPro2Estimator(BaseDepthEstimator):
         self.use_known_focal = bool(use_known_focal)
         self.min_depth_m = float(min_depth_m)
         self.max_depth_m = float(max_depth_m)
+        self.checkpoint_path = None if checkpoint_path is None else Path(checkpoint_path)
+        self.scale_factor = float(scale_factor)
         self.last_focal_length_px: float | None = None
 
         focal_tag = "known_fx" if self.use_known_focal else "est_fx"
-        self.name = f"depth_pro_2:{self.model_variant}:{focal_tag}"
+        ckpt_tag = f":ft({self.checkpoint_path.stem})" if self.checkpoint_path else ""
+        self.name = f"depth_pro_2:{self.model_variant}:{focal_tag}{ckpt_tag}"
 
         if model is not None:
             # Dependency-injected model/transform path (used in unit tests & custom wrappers)
             self.device = device or "cpu"
             self.model = model
             self.transform = transform
+            if self.checkpoint_path is not None:
+                self._load_finetuned_weights(self.checkpoint_path)
             return
 
         try:
@@ -193,6 +200,19 @@ class DepthPro2Estimator(BaseDepthEstimator):
             torch_device=torch_device,
             precision=precision,
         )
+        if self.checkpoint_path is not None:
+            self._load_finetuned_weights(self.checkpoint_path)
+
+    def _load_finetuned_weights(self, ckpt_path: Path) -> None:
+        import torch
+
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        state = ckpt["decoder_state_dict"] if "decoder_state_dict" in ckpt else ckpt
+        self.model.load_state_dict(state, strict=False)
+        if hasattr(self.model, "to"):
+            self.model = self.model.to(self.device)
+        if hasattr(self.model, "eval"):
+            self.model.eval()
 
     def _load_upstream_model(
         self,
@@ -302,7 +322,11 @@ class DepthPro2Estimator(BaseDepthEstimator):
             self.last_focal_length_px = focal_px
 
         # Sanitize sky/inf/nan values BEFORE optional resize so interpolation never spreads NaN
-        depth = sanitize_depth_map(depth, min_depth_m=self.min_depth_m, max_depth_m=self.max_depth_m)
+        depth = sanitize_depth_map(
+            depth * self.scale_factor,
+            min_depth_m=self.min_depth_m,
+            max_depth_m=self.max_depth_m,
+        )
 
         if depth.shape != (rgb.height, rgb.width):
             pil_depth = Image.fromarray(depth, mode="F").resize(
