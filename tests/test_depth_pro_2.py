@@ -88,12 +88,17 @@ class TestDepthPro2(unittest.TestCase):
         self.assertAlmostEqual(float(clean[2, 0]), 4.5, places=4)
         self.assertAlmostEqual(float(clean[2, 1]), 100.0, places=4)
 
+        def _strict_uint8_transform(img_arr):
+            if img_arr.dtype != np.uint8 or img_arr.ndim != 3 or img_arr.shape[-1] != 3:
+                raise ValueError("Expected RGB uint8 ndarray")
+            return img_arr.astype(np.float32)
+
         fake_model = _FakeDepthPro2ModelFPx(height=120, width=160)
         est = DepthPro2Estimator(
             model_variant="depthpro2-s",
             use_known_focal=False,
             model=fake_model,
-            transform=lambda img: np.asarray(img, dtype=np.float32),
+            transform=_strict_uint8_transform,
         )
         rgb = Image.fromarray(np.full((120, 160, 3), 120, dtype=np.uint8))
         out = est.predict(rgb)

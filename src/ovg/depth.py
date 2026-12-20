@@ -238,13 +238,14 @@ class DepthPro2Estimator(BaseDepthEstimator):
         return model, transform
 
     def _prepare_tensor(self, rgb: Image.Image) -> Any:
+        rgb_np = np.asarray(rgb, dtype=np.uint8)
         if self.transform is not None:
             try:
+                tensor = self.transform(rgb_np)
+            except (TypeError, AttributeError):
                 tensor = self.transform(rgb)
-            except TypeError:
-                tensor = self.transform(np.asarray(rgb))
         else:
-            tensor = np.asarray(rgb, dtype=np.float32)
+            tensor = rgb_np.astype(np.float32)
 
         if hasattr(tensor, "to"):
             tensor = tensor.to(self.device)
