@@ -623,8 +623,9 @@
       </a>
       <div class="nav-links">
         <a href="#hero-demo">Demo</a>
-        <a href="#depth-visuals">Depth Showdown</a>
-        <a href="#grounding-gallery">Grounding Gallery</a>
+        <a href="#finetune-visuals">Fine-Tuning</a>
+        <a href="#depth-visuals">Zero-Shot Depth</a>
+        <a href="#grounding-gallery">Grounding</a>
         <a href="#benchmarks">Numbers</a>
         <a href="#artifacts">Reproduce</a>
       </div>
@@ -686,6 +687,11 @@
             <span class="thumb-title">RGB &harr; Depth Pro 2</span>
             <span class="thumb-sub">Natural photo &middot; sharp edges</span>
           </button>
+          <button class="thumb-btn" data-hero="ft_in_domain" role="tab">
+            <img src="assets/samples/ft_id0_ft_dp2b.png" alt="Fine-tuned Depth Pro 2" />
+            <span class="thumb-title">ZS &harr; Fine-Tuned DP2</span>
+            <span class="thumb-sub">2.32 m &rarr; 12.3 cm (18.9&times;)</span>
+          </button>
           <button class="thumb-btn" data-hero="rerank_win" role="tab">
             <img src="assets/samples/refcoco_win_reranked.png" alt="RefCOCO Spatial Rerank win" />
             <span class="thumb-title">Spatial Rerank Win</span>
@@ -696,20 +702,15 @@
             <span class="thumb-title">Blur: DAv2 &harr; DP2</span>
             <span class="thumb-sub">9.7&times; lower aligned error</span>
           </button>
-          <button class="thumb-btn" data-hero="mujoco_depth" role="tab">
-            <img src="assets/samples/mujoco_00_depth_dp2_rel.png" alt="MuJoCo 3D quarry depth" />
-            <span class="thumb-title">MuJoCo RGB &harr; DP2</span>
-            <span class="thumb-sub">8.6 cm scale-aligned 3D</span>
+          <button class="thumb-btn" data-hero="ft_ood" role="tab">
+            <img src="assets/samples/ft_ood0_ft_dp2b.png" alt="OOD unseen camera fine-tuned" />
+            <span class="thumb-title">Unseen Camera OOD</span>
+            <span class="thumb-sub">1.65 m &rarr; 0.49 m (3.4&times;)</span>
           </button>
           <button class="thumb-btn" data-hero="collapse" role="tab">
             <img src="assets/samples/refcoco_collapse_a.png" alt="RefCOCO collapse" />
             <span class="thumb-title">RefCOCO Collapse</span>
             <span class="thumb-sub">"psn boy" &rarr; collapse_to_b</span>
-          </button>
-          <button class="thumb-btn" data-hero="umbrella_depth" role="tab">
-            <img src="assets/samples/hero_natural_depth_dp2.png" alt="Umbrella scene depth" />
-            <span class="thumb-title">Umbrella &harr; DP2</span>
-            <span class="thumb-sub">Est. focal 712 px</span>
           </button>
         </div>
       </div>
@@ -717,20 +718,115 @@
       <!-- COMPACT KPI STRIP -->
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-val" style="color:var(--green);">+6.2 pp</div>
+          <div class="kpi-val" style="color:var(--green);">18.9&times; Lower</div>
+          <div class="kpi-label">Decoder Fine-Tuned Raw 3D Error<br />(2.32 m &rarr; 12.3 cm, 2.4% AbsRel)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val" style="color:var(--blue);">9.0&times; / 3.4&times;</div>
+          <div class="kpi-label">All-5 Corrupt &amp; Unseen-Camera OOD<br />(0.232 m All-5 &middot; 0.489 m OOD)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val" style="color:var(--purple);">+6.2 pp</div>
           <div class="kpi-label">RefCOCO Explicit-Spatial CSA<br />(67.9% &rarr; 74.0%, 23 helped / 4 hurt)</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val" style="color:var(--blue);">3.1&times; Lower</div>
-          <div class="kpi-label">Sim-to-Real Raw 3D Error<br />(Depth Pro 2-B 2.32 m vs. DAv2 7.29 m)</div>
+          <div class="kpi-val" style="color:var(--amber);">25.1 ms</div>
+          <div class="kpi-label">Fine-Tuned DP2-B Depth Latency<br />(4.16M decoder params &middot; 3.5% of model)</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-val" style="color:var(--purple);">8.6 cm</div>
-          <div class="kpi-label">Scale-Aligned 3D Precision<br />(Depth Pro 2-B vs. 1.9 cm Oracle RGB-D)</div>
+      </div>
+    </section>
+
+    <!-- SCROLL-DRIVEN VISUAL SECTION 0: 4-TIER DECODER FINE-TUNING LADDER -->
+    <section id="finetune-visuals">
+      <div class="section-head">
+        <div>
+          <h2>Decoder-Only Fine-Tuning: 2.32 m &rarr; 12.3 cm</h2>
+          <p class="section-sub">Training only the <strong>4.16M-param DPT decoder (3.5%)</strong> on 400 disjoint MuJoCo frames with canonical inverse-depth + SILog + multi-scale gradient loss slashes raw 3D error <strong>18.9&times;</strong> in-domain and <strong>3.4&times;</strong> on unseen cameras&mdash;where 1-parameter scalar calibration breaks.</p>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-val" style="color:var(--amber);">9.7&times; Better</div>
-          <div class="kpi-label">Gaussian Blur 3D Robustness<br />(DP2-B 0.112 m vs. DAv2 1.085 m)</div>
+        <span class="scroll-hint">Shared 2.0&ndash;10.5 m Metric Scale</span>
+      </div>
+
+      <div class="visual-grid-2">
+        <!-- Card A: In-Domain Locked Test Frame 0 -->
+        <div class="sample-card">
+          <div class="sample-card-head">
+            <span class="sample-card-title">In-Domain Test (seed=42): Zero-Shot &harr; Fine-Tuned</span>
+            <div class="mode-tabs" id="ft-id-tabs">
+              <button class="mode-tab active" data-ftid="zs_vs_ft">Zero-Shot vs FT</button>
+              <button class="mode-tab" data-ftid="ft_vs_gt">FT vs GT</button>
+              <button class="mode-tab" data-ftid="cal_vs_ft">1-Param vs FT</button>
+            </div>
+          </div>
+          <div class="wipe-box" data-wipe data-scroll-wipe="true" tabindex="0">
+            <div class="wipe-base ratio-43">
+              <img id="ft-id-right" src="assets/samples/ft_id0_ft_dp2b.png" alt="Fine-tuned Depth Pro 2-B" />
+              <div class="wipe-top">
+                <img id="ft-id-left" src="assets/samples/ft_id0_zs_dp2b.png" alt="Zero-shot Depth Pro 2-B" />
+              </div>
+              <div class="wipe-tag left accent-amber" id="ft-id-tag-l">Zero-Shot DP2-B (2.322 m)</div>
+              <div class="wipe-tag right accent-green" id="ft-id-tag-r">Fine-Tuned DP2-B (0.123 m &middot; 2.4%)</div>
+              <div class="wipe-line"></div>
+              <div class="wipe-knob" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="15 18 9 12 15 6" transform="translate(-4 0)"></polyline><polyline points="9 18 15 12 9 6" transform="translate(4 0)"></polyline></svg>
+              </div>
+            </div>
+          </div>
+          <p class="sample-card-desc">
+            Switch to <strong>FT vs GT</strong> above to see how closely the fine-tuned 4.16M decoder matches ground-truth MuJoCo metric depth (<code>AbsRel = 0.024</code>, <code>5.6 cm</code> scale-aligned) at <code>25.1 ms</code>.
+          </p>
+        </div>
+
+        <!-- Card B: Unseen-Camera OOD Generalization -->
+        <div class="sample-card">
+          <div class="sample-card-head">
+            <span class="sample-card-title">Unseen-Camera OOD (fovy 42&ndash;62&deg;, unseen height)</span>
+            <span class="stat-chip">3.4&times; Lower OOD Error</span>
+          </div>
+          <div class="wipe-box" data-wipe data-scroll-wipe="true" tabindex="0">
+            <div class="wipe-base ratio-43">
+              <img src="assets/samples/ft_ood0_ft_dp2b.png" alt="Fine-tuned Depth Pro 2-B on OOD camera" />
+              <div class="wipe-top">
+                <img src="assets/samples/ft_ood0_zs_dp2b.png" alt="Zero-shot Depth Pro 2-B on OOD camera" />
+              </div>
+              <div class="wipe-tag left accent-rose">Zero-Shot OOD (1.647 m &middot; Cal: 2.237 m)</div>
+              <div class="wipe-tag right accent-green">Fine-Tuned OOD (0.489 m &middot; 9.8%)</div>
+              <div class="wipe-line"></div>
+              <div class="wipe-knob" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="15 18 9 12 15 6" transform="translate(-4 0)"></polyline><polyline points="9 18 15 12 9 6" transform="translate(4 0)"></polyline></svg>
+              </div>
+            </div>
+          </div>
+          <p class="sample-card-desc">
+            On unseen camera heights (<code>1.50&ndash;3.35 m</code>) and unseen FoVs, <strong>1-param scalar calibration worsens error</strong> (<code>1.65 &rarr; 2.24 m</code>), while our fine-tuned decoder generalizes cleanly to <code>0.489 m</code>.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4-Tier Fine-Tuning Ladder Table -->
+      <div class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>4-Tier Adaptation Ladder (Disjoint Splits)</th>
+                <th class="num">Trainable</th>
+                <th class="num">Clean Raw 3D</th>
+                <th class="num">All-5 Corrupt 3D</th>
+                <th class="num">Clean Aligned</th>
+                <th class="num">OOD Camera 3D</th>
+                <th class="num">AbsRel</th>
+                <th class="num">Depth ms</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>0. Oracle RGB-D (MuJoCo GT)</td><td class="num">&mdash;</td><td class="num pos">0.019 m</td><td class="num pos">0.075 m</td><td class="num pos">0.019 m</td><td class="num pos">0.013 m</td><td class="num pos">0.000</td><td class="num">~0.1</td></tr>
+              <tr><td>1. Zero-Shot DepthPro2-B (known fx)</td><td class="num">0</td><td class="num warn">2.322 m</td><td class="num warn">2.080 m</td><td class="num">0.086 m</td><td class="num">1.647 m</td><td class="num warn">0.453</td><td class="num">24.9</td></tr>
+              <tr><td>2. 1-Param Scalar Cal (&alpha;=1.954)</td><td class="num">1</td><td class="num">0.854 m</td><td class="num">1.488 m</td><td class="num">0.086 m</td><td class="num warn">2.237 m</td><td class="num">0.170</td><td class="num">26.5</td></tr>
+              <tr><td>3b. Fine-Tuned DepthPro2-B (Clean-Only)</td><td class="num">4.16M (3.5%)</td><td class="num">0.141 m</td><td class="num">0.292 m</td><td class="num">0.074 m</td><td class="num">0.499 m</td><td class="num">0.028</td><td class="num">25.7</td></tr>
+              <tr class="highlight"><td>3. Fine-Tuned DepthPro2-B (Decoder + Aug)</td><td class="num">4.16M (3.5%)</td><td class="num pos">0.123 m</td><td class="num pos">0.232 m</td><td class="num pos">0.056 m</td><td class="num pos">0.489 m</td><td class="num pos">0.024</td><td class="num pos">25.1</td></tr>
+              <tr><td>4. Fine-Tuned DepthPro2-S (Edge Decoder)</td><td class="num">1.05M (2.2%)</td><td class="num pos">0.191 m</td><td class="num pos">0.251 m</td><td class="num pos">0.067 m</td><td class="num">0.732 m</td><td class="num pos">0.039</td><td class="num pos">23.0</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -1046,9 +1142,10 @@
         </div>
       </div>
       <div class="pill-row" style="justify-content:flex-start; margin-bottom:16px;">
+        <a class="pill-btn" href="assets/ft_ladder_summary.json" target="_blank" rel="noopener">ft_ladder_summary.json</a>
+        <a class="pill-btn" href="assets/depth_pro_2_comparison.json" target="_blank" rel="noopener">depth_pro_2_comparison.json</a>
         <a class="pill-btn" href="assets/refcoco_100_summary.json" target="_blank" rel="noopener">refcoco_100_summary.json</a>
         <a class="pill-btn" href="assets/mujoco_3d_summary.json" target="_blank" rel="noopener">mujoco_3d_summary.json</a>
-        <a class="pill-btn" href="assets/depth_pro_2_comparison.json" target="_blank" rel="noopener">depth_pro_2_comparison.json</a>
       </div>
       <pre class="code-box"># 1) Launch local MLflow Tracking UI (http://localhost:5000) + Docker benchmark
 docker compose up --build
@@ -1170,6 +1267,26 @@ python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_
 
     // ---- Hero Filmstrip Data ----
     const HERO_SAMPLES = {
+      ft_in_domain: {
+        left: "assets/samples/ft_id0_zs_dp2b.png",
+        right: "assets/samples/ft_id0_ft_dp2b.png",
+        tagL: "Zero-Shot DP2-B (2.322 m)",
+        tagR: "Fine-Tuned DP2-B (0.123 m · 2.4%)",
+        tagRClass: "accent-green",
+        ratio43: true,
+        caption: "<strong>Decoder-Only Fine-Tuning (Shared 2&ndash;10.5 m Scale):</strong> Training only 4.16M decoder params (3.5%) on 400 disjoint MuJoCo frames cuts raw 3D error <strong>18.9&times;</strong> (<code>2.322 m &rarr; 0.123 m</code>, <code>AbsRel = 2.4%</code>) at <code>25.1 ms</code>.",
+        chip: "18.9&times; Lower 3D Error"
+      },
+      ft_ood: {
+        left: "assets/samples/ft_ood0_zs_dp2b.png",
+        right: "assets/samples/ft_ood0_ft_dp2b.png",
+        tagL: "Zero-Shot OOD (1.647 m)",
+        tagR: "Fine-Tuned OOD (0.489 m)",
+        tagRClass: "accent-green",
+        ratio43: true,
+        caption: "<strong>Unseen-Camera OOD Generalization (fovy 42&ndash;62&deg;, unseen height):</strong> 1-param scalar calibration worsens OOD error (<code>2.237 m</code>), while decoder fine-tuning cuts it <strong>3.4&times;</strong> to <code>0.489 m</code>.",
+        chip: "3.4&times; Lower OOD Error"
+      },
       tennis_depth: {
         left: "assets/samples/refcoco_win_rgb.png",
         right: "assets/samples/refcoco_win_depth_dp2.png",
@@ -1248,6 +1365,33 @@ python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_
         document.getElementById("hero-chip").innerHTML = s.chip;
         heroWipeInst.userControlled = false;
         heroWipeInst.startSweep();
+      });
+    });
+
+    // ---- Fine-Tuning In-Domain Pair Toggle ----
+    const FT_ID_PAIRS = {
+      zs_vs_ft: {
+        l: "assets/samples/ft_id0_zs_dp2b.png", r: "assets/samples/ft_id0_ft_dp2b.png",
+        tl: "Zero-Shot DP2-B (2.322 m)", tr: "Fine-Tuned DP2-B (0.123 m · 2.4%)"
+      },
+      ft_vs_gt: {
+        l: "assets/samples/ft_id0_gt.png", r: "assets/samples/ft_id0_ft_dp2b.png",
+        tl: "MuJoCo GT Depth (0.019 m)", tr: "Fine-Tuned DP2-B (0.123 m · 2.4%)"
+      },
+      cal_vs_ft: {
+        l: "assets/samples/ft_id0_cal_dp2b.png", r: "assets/samples/ft_id0_ft_dp2b.png",
+        tl: "1-Param Cal (0.854 m · alpha=1.95)", tr: "Fine-Tuned DP2-B (0.123 m)"
+      }
+    };
+    document.querySelectorAll("#ft-id-tabs .mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#ft-id-tabs .mode-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = FT_ID_PAIRS[btn.dataset.ftid];
+        document.getElementById("ft-id-left").src = p.l;
+        document.getElementById("ft-id-right").src = p.r;
+        document.getElementById("ft-id-tag-l").textContent = p.tl;
+        document.getElementById("ft-id-tag-r").textContent = p.tr;
       });
     });
 
