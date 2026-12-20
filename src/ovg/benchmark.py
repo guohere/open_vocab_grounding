@@ -55,12 +55,16 @@ class CounterfactualBenchmarkRunner:
         self.iou_threshold = iou_threshold
         self.seed = seed
 
-    def _estimate_mono_depth_once(self, image: Any) -> tuple[Any, float]:
+    def _estimate_mono_depth_once(
+        self,
+        image: Any,
+        intrinsics: Any = None,
+    ) -> tuple[Any, float]:
         if self.pipeline.depth_estimator is None:
             return None, 0.0
         _sync_cuda_if_available()
         t0 = time.perf_counter()
-        depth_pred = self.pipeline.depth_estimator.estimate(image)
+        depth_pred = self.pipeline.depth_estimator.predict(image, intrinsics=intrinsics)
         _sync_cuda_if_available()
         return depth_pred, (time.perf_counter() - t0) * 1000.0
 
@@ -120,7 +124,7 @@ class CounterfactualBenchmarkRunner:
                     seed=self.seed + c_idx * 1000 + s_idx,
                 )
                 mono_depth, _ = (
-                    self._estimate_mono_depth_once(corrupted_img)
+                    self._estimate_mono_depth_once(corrupted_img, intrinsics=sample.intrinsics)
                     if (self.pipeline.depth_estimator is not None and depth_mode != "oracle_rgbd")
                     else (None, 0.0)
                 )
@@ -256,7 +260,7 @@ class CounterfactualBenchmarkRunner:
 
                 # 1. Single monocular depth forward pass per image (if requested)
                 mono_depth, mono_ms = (
-                    self._estimate_mono_depth_once(corrupted_img)
+                    self._estimate_mono_depth_once(corrupted_img, intrinsics=sample.intrinsics)
                     if (run_depth and self.pipeline.depth_estimator is not None)
                     else (None, 0.0)
                 )

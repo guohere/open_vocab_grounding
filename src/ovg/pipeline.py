@@ -86,6 +86,7 @@ class OpenVocabGroundingPipeline:
         rgb: Image.Image,
         oracle_depth_map: np.ndarray | None,
         mode: DepthMode,
+        intrinsics: CameraIntrinsics | None = None,
     ) -> tuple[np.ndarray | None, float, str]:
         if mode == "oracle_rgbd":
             return oracle_depth_map, 0.0, "oracle_rgbd"
@@ -94,7 +95,7 @@ class OpenVocabGroundingPipeline:
                 return None, 0.0, "none"
             _sync_cuda_if_available()
             t0 = time.perf_counter()
-            pred = self.depth_estimator.estimate(rgb)
+            pred = self.depth_estimator.predict(rgb, intrinsics=intrinsics)
             _sync_cuda_if_available()
             return pred, (time.perf_counter() - t0) * 1000.0, "monocular_rgb"
         # auto mode
@@ -103,7 +104,7 @@ class OpenVocabGroundingPipeline:
         if self.depth_estimator is not None:
             _sync_cuda_if_available()
             t0 = time.perf_counter()
-            pred = self.depth_estimator.estimate(rgb)
+            pred = self.depth_estimator.predict(rgb, intrinsics=intrinsics)
             _sync_cuda_if_available()
             return pred, (time.perf_counter() - t0) * 1000.0, "monocular_rgb"
         return None, 0.0, "none"
@@ -206,7 +207,10 @@ class OpenVocabGroundingPipeline:
             depth_source = "monocular_rgb"
         else:
             resolved_depth, d_ms, depth_source = self._resolve_depth(
-                rgb, oracle_depth_map=depth_map, mode=active_depth_mode
+                rgb,
+                oracle_depth_map=depth_map,
+                mode=active_depth_mode,
+                intrinsics=intrinsics,
             )
             timings.depth_ms = d_ms
 

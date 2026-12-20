@@ -8,10 +8,13 @@ from ovg.bridge_3d import (
     project_3d_to_pixel,
 )
 from ovg.depth import (
+    DEPTH_PRO_2_VARIANTS,
     BaseDepthEstimator,
     DepthAnythingV2Estimator,
+    DepthPro2Estimator,
     GroundTruthDepthEstimator,
     SyntheticPlanarDepthEstimator,
+    sanitize_depth_map,
 )
 from ovg.detectors import (
     BaseDetector,
@@ -49,7 +52,9 @@ __all__ = [
     "BoundingBox",
     "CameraIntrinsics",
     "CounterfactualSample",
+    "DEPTH_PRO_2_VARIANTS",
     "DepthAnythingV2Estimator",
+    "DepthPro2Estimator",
     "Detection",
     "ExperimentTracker",
     "GroundingDINODetector",
@@ -74,4 +79,5 @@ __all__ = [
     "get_git_sha",
     "mask_to_3d_waypoint",
     "project_3d_to_pixel",
+    "sanitize_depth_map",
 ]

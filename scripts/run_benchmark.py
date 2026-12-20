@@ -30,11 +30,36 @@ from ovg.datasets import (
     load_jsonl_counterfactual_dataset,
     load_refcoco_counterfactual_pairs,
 )
-from ovg.depth import DepthAnythingV2Estimator, SyntheticPlanarDepthEstimator
+from ovg.depth import (
+    DEPTH_PRO_2_VARIANTS,
+    BaseDepthEstimator,
+    DepthAnythingV2Estimator,
+    DepthPro2Estimator,
+    SyntheticPlanarDepthEstimator,
+)
 from ovg.detectors import GroundingDINODetector, RFDETRDetector, SpatialColorMockDetector
 from ovg.pipeline import DepthMode, OpenVocabGroundingPipeline
 from ovg.segmenters import LocalContrastSegmenter, SAM2Segmenter
 from ovg.tracking import ExperimentTracker
+
+
+def build_depth_estimator(
+    depth_backend: str,
+    depth_model: str | None,
+    depth_pro_variant: str = "depthpro2-b",
+    use_known_focal: bool = False,
+    backend: str = "grounding_dino",
+) -> BaseDepthEstimator:
+    if depth_backend == "depth_pro_2":
+        return DepthPro2Estimator(
+            model_variant=depth_pro_variant,
+            use_known_focal=use_known_focal,
+        )
+    if depth_backend == "depth_anything_v2":
+        if backend == "mock" or not depth_model:
+            return SyntheticPlanarDepthEstimator()
+        return DepthAnythingV2Estimator(model_id=depth_model)
+    raise ValueError(f"Unsupported depth backend: {depth_backend}")
 
 
 def build_pipeline(
@@ -47,29 +72,29 @@ def build_pipeline(
     candidate_threshold: float,
     point_strategy: str,
     depth_mode: DepthMode,
+    depth_backend: str = "depth_anything_v2",
+    depth_pro_variant: str = "depthpro2-b",
+    use_known_focal: bool = False,
 ) -> OpenVocabGroundingPipeline:
     if backend == "mock":
         detector = SpatialColorMockDetector(ignore_spatial=True)
         segmenter = LocalContrastSegmenter()
-        depth_est = SyntheticPlanarDepthEstimator()
     elif backend == "grounding_dino":
         detector = GroundingDINODetector(model_id=gdino_model)
         segmenter = SAM2Segmenter(model_id=sam_model)
-        depth_est = (
-            DepthAnythingV2Estimator(model_id=depth_model)
-            if depth_model
-            else SyntheticPlanarDepthEstimator()
-        )
     elif backend == "rfdetr":
         detector = RFDETRDetector(variant="base")
         segmenter = SAM2Segmenter(model_id=sam_model)
-        depth_est = (
-            DepthAnythingV2Estimator(model_id=depth_model)
-            if depth_model
-            else SyntheticPlanarDepthEstimator()
-        )
     else:
         raise ValueError(f"Unsupported backend: {backend}")
+
+    depth_est = build_depth_estimator(
+        depth_backend=depth_backend,
+        depth_model=depth_model,
+        depth_pro_variant=depth_pro_variant,
+        use_known_focal=use_known_focal,
+        backend=backend,
+    )
 
     return OpenVocabGroundingPipeline(
         detector=detector,
@@ -132,7 +157,7 @@ def print_summary_table(title: str, report: dict) -> None:
             )
 
 
-def main() -> None:
+def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Run the Open-Vocabulary Counterfactual Spatial Grounding Benchmark."
     )
@@ -140,9 +165,26 @@ def main() -> None:
     parser.add_argument("--gdino-model", default="IDEA-Research/grounding-dino-base")
     parser.add_argument("--sam-model", default="facebook/sam2.1-hiera-small")
     parser.add_argument(
+        "--depth-backend",
+        choices=["depth_anything_v2", "depth_pro_2"],
+        default="depth_anything_v2",
+        help="Monocular depth estimator backend.",
+    )
+    parser.add_argument(
         "--depth-model",
         default="depth-anything/Depth-Anything-V2-Metric-Outdoor-Base-hf",
         help="HF Depth Anything V2 model ID (empty string uses planar fallback).",
+    )
+    parser.add_argument(
+        "--depth-pro-variant",
+        choices=list(DEPTH_PRO_2_VARIANTS.keys()),
+        default="depthpro2-b",
+        help="Apple Depth Pro 2 model size (used when --depth-backend depth_pro_2).",
+    )
+    parser.add_argument(
+        "--use-known-focal",
+        action="store_true",
+        help="Forward known CameraIntrinsics.fx to Depth Pro 2 instead of estimating FOV.",
     )
     parser.add_argument(
         "--depth-mode",
@@ -182,7 +224,11 @@ def main() -> None:
         default=None,
         help="Optional Weights & Biases project name (defaults to --experiment-name).",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_arg_parser().parse_args(argv)
 
     if args.manifest:
         samples = load_jsonl_counterfactual_dataset(args.manifest)
@@ -216,6 +262,9 @@ def main() -> None:
         candidate_threshold=args.candidate_threshold,
         point_strategy=args.point_strategy,
         depth_mode=args.depth_mode,
+        depth_backend=args.depth_backend,
+        depth_pro_variant=args.depth_pro_variant,
+        use_known_focal=args.use_known_focal,
     )
     runner = CounterfactualBenchmarkRunner(pipe)
     dataset_label = (
@@ -223,14 +272,20 @@ def main() -> None:
         if args.manifest
         else ("refcoco" if args.refcoco else "synthetic_quarry")
     )
-    run_name = args.run_name or f"{args.backend}-{dataset_label}-n{len(samples)}"
+    run_name = args.run_name or f"{args.backend}-{args.depth_backend}-{dataset_label}-n{len(samples)}"
     run_params = {
         "backend": args.backend,
         "dataset": dataset_label,
         "num_samples": len(samples),
         "gdino_model": args.gdino_model if args.backend == "grounding_dino" else "n/a",
         "sam_model": args.sam_model if args.backend != "mock" else "local_contrast",
-        "depth_model": depth_model if args.backend != "mock" else "synthetic_planar",
+        "depth_backend": args.depth_backend,
+        "depth_model": (
+            args.depth_pro_variant
+            if args.depth_backend == "depth_pro_2"
+            else (depth_model if args.backend != "mock" else "synthetic_planar")
+        ),
+        "use_known_focal": args.use_known_focal,
         "depth_mode": args.depth_mode,
         "box_threshold": args.box_threshold,
         "candidate_threshold": args.candidate_threshold,
