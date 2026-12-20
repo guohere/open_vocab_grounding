@@ -7,8 +7,8 @@ services:
       mlflow server
       --host 0.0.0.0
       --port 5000
-      --backend-store-uri file:///mlruns
-      --default-artifact-root file:///mlruns
+      --backend-store-uri sqlite:////mlruns/mlflow.db
+      --default-artifact-root /mlruns/artifacts
     ports:
       - "5000:5000"
     volumes:

@@ -144,9 +144,8 @@ class ExperimentTracker:
                 ) from exc
 
             self._mlflow = mlflow
-            uri = self.tracking_uri or os.environ.get("MLFLOW_TRACKING_URI")
-            if uri:
-                mlflow.set_tracking_uri(uri)
+            uri = self.tracking_uri or os.environ.get("MLFLOW_TRACKING_URI") or "sqlite:///mlflow.db"
+            mlflow.set_tracking_uri(uri)
             mlflow.set_experiment(self.experiment_name)
             mlflow.start_run(run_name=self.run_name, tags=self.tags or None)
             self._active = True

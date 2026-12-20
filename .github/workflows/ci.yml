@@ -44,7 +44,7 @@ jobs:
             --ablation-compare \
             --tracker mlflow \
             --experiment-name ci-smoke \
-            --tracking-uri file:./mlruns \
+            --tracking-uri sqlite:///mlflow.db \
             --output-dir outputs/ci_smoke
 
           python - <<'PY'
@@ -62,7 +62,7 @@ jobs:
           assert delta["net_pair_gain"] > 0, f"Expected positive spatial rerank gain: {delta}"
           assert (out / "spatial_reranked" / "robustness_chart.png").stat().st_size > 1000
 
-          mlflow.set_tracking_uri("file:./mlruns")
+          mlflow.set_tracking_uri("sqlite:///mlflow.db")
           exp = mlflow.get_experiment_by_name("ci-smoke")
           assert exp is not None, "MLflow experiment 'ci-smoke' was not created"
           runs = mlflow.search_runs(experiment_ids=[exp.experiment_id])
@@ -107,5 +107,5 @@ jobs:
             --num-samples 4 \
             --ablation-compare \
             --tracker mlflow \
-            --tracking-uri file:/tmp/mlruns \
+            --tracking-uri sqlite:////tmp/mlflow.db \
             --output-dir /tmp/ci_out

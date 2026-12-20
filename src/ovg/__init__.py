@@ -77,7 +77,9 @@ __all__ = [
     "flatten_ablation_metrics",
     "flatten_report_metrics",
     "get_git_sha",
+    "has_explicit_spatial_cue",
     "mask_to_3d_waypoint",
+    "parse_spatial_cues",
     "project_3d_to_pixel",
     "sanitize_depth_map",
 ]
