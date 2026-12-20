@@ -142,3 +142,15 @@ open_vocabulary_grounding/
 ├── docker-compose.yml    # MLflow UI + CPU/GPU benchmark runner stack
 └── .github/workflows/    # GitHub Actions CI: Ruff lint, 29 unit tests, MLflow gate & Docker CPU build
 ```
+
+---
+
+## References & Acknowledgments
+
+- **Apple Depth Pro 2 (`DepthPro2-B` / `DepthPro2-S`):** [Project Page](https://apple-aiml-research.github.io/ml-depth-pro-2/) · [GitHub](https://github.com/apple-aiml-research/ml-depth-pro-2) · [HF Weights](https://huggingface.co/apple/DepthPro2-B) *(also the visual layout inspiration for our interactive GitHub Pages demo)*
+- **Grounding DINO (Base):** [Paper (arXiv:2303.05499)](https://arxiv.org/abs/2303.05499) · [GitHub](https://github.com/IDEA-Research/GroundingDINO) · [HF Model](https://huggingface.co/IDEA-Research/grounding-dino-base)
+- **SAM 2.1 (Hiera-Small):** [Paper (arXiv:2408.00714)](https://arxiv.org/abs/2408.00714) · [GitHub](https://github.com/facebookresearch/sam2) · [HF Model](https://huggingface.co/facebook/sam2.1-hiera-small)
+- **Depth Anything V2 (Metric-Outdoor Base):** [Paper (arXiv:2406.09414)](https://arxiv.org/abs/2406.09414) · [GitHub](https://github.com/DepthAnything/Depth-Anything-V2) · [HF Model](https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Base-hf)
+- **RF-DETR *(optional baseline)*:** [GitHub](https://github.com/roboflow/rf-detr)
+- **Datasets & 3D Simulator:** [RefCOCO (`lmms-lab/RefCOCO`)](https://huggingface.co/datasets/lmms-lab/RefCOCO) ([EMNLP 2014](https://aclanthology.org/D14-1086/)) · [MuJoCo](https://mujoco.org/) ([GitHub](https://github.com/google-deepmind/mujoco))
+- **Loss Functions & Stack:** [SILog (Eigen et al.)](https://arxiv.org/abs/1406.2283) · [Depth Pro](https://arxiv.org/abs/2410.02073) · [Hugging Face Transformers](https://github.com/huggingface/transformers) · [MLflow](https://mlflow.org/) · [Weights & Biases](https://wandb.ai/) · [Gradio](https://www.gradio.app/)

@@ -631,6 +631,70 @@
     .lightbox.open { display: flex; }
     .lightbox img { max-width: 96vw; max-height: 88vh; border-radius: 12px; background: #fff; }
 
+    /* ---- References ---- */
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .ref-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ref-card h3 {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+    .ref-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .ref-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ref-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .ref-name {
+      font-size: 0.87rem;
+      font-weight: 620;
+      color: var(--text);
+    }
+    .ref-meta {
+      font-size: 0.77rem;
+      color: var(--text-soft);
+      line-height: 1.4;
+    }
+    .ref-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-top: 2px;
+      font-size: 0.78rem;
+    }
+    .ref-links a {
+      color: var(--green);
+      text-decoration: none;
+      transition: opacity 0.14s ease, text-decoration-color 0.14s ease;
+    }
+    .ref-links a:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      opacity: 0.9;
+    }
+
     footer {
       border-top: 1px solid var(--border);
       padding: 30px 0 46px;
@@ -644,6 +708,7 @@
       .visual-grid-2 { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .takeaway-grid { grid-template-columns: 1fr; }
+      .ref-grid { grid-template-columns: 1fr; }
       .fig-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 560px) {
@@ -666,6 +731,7 @@
         <a href="#grounding-gallery">Grounding</a>
         <a href="#benchmarks">Numbers</a>
         <a href="#artifacts">Reproduce</a>
+        <a href="#references">References</a>
       </div>
     </div>
   </nav>
@@ -1221,11 +1287,152 @@ python scripts/run_benchmark.py --backend grounding_dino --manifest data/mujoco_
   --depth-backend depth_pro_2 --depth-pro-variant depthpro2-b --use-known-focal \
   --ablation-compare --depth-mode monocular_rgb --candidate-threshold 0.15 --box-threshold 0.15 --tracker mlflow</pre>
     </section>
+
+    <!-- REFERENCES & ACKNOWLEDGMENTS -->
+    <section id="references">
+      <div class="section-head">
+        <div>
+          <h2>References &amp; Acknowledgments</h2>
+          <p class="section-sub">Upstream pretrained models, benchmarks, physics engine, MLOps stack, and visual layout inspiration powering this project.</p>
+        </div>
+      </div>
+
+      <div class="ref-grid">
+        <!-- Column 1: Models & Backbones -->
+        <div class="ref-card">
+          <h3>Models &amp; Backbones</h3>
+          <ul class="ref-list">
+            <li class="ref-item">
+              <span class="ref-name">Apple Depth Pro 2 (2-B &amp; 2-S)</span>
+              <span class="ref-meta">Zero-shot metric monocular depth, FOV estimation &amp; DPT decoder fine-tuning target</span>
+              <div class="ref-links">
+                <a href="https://apple-aiml-research.github.io/ml-depth-pro-2/" target="_blank" rel="noopener">Project Page</a>
+                <a href="https://github.com/apple-aiml-research/ml-depth-pro-2" target="_blank" rel="noopener">GitHub</a>
+                <a href="https://huggingface.co/apple/DepthPro2-B" target="_blank" rel="noopener">HF 2-B</a>
+                <a href="https://huggingface.co/apple/DepthPro2-S" target="_blank" rel="noopener">HF 2-S</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">Grounding DINO (Base)</span>
+              <span class="ref-meta">Open-vocabulary referring expression detection (Liu et al., ECCV 2024)</span>
+              <div class="ref-links">
+                <a href="https://arxiv.org/abs/2303.05499" target="_blank" rel="noopener">arXiv Paper</a>
+                <a href="https://github.com/IDEA-Research/GroundingDINO" target="_blank" rel="noopener">GitHub</a>
+                <a href="https://huggingface.co/IDEA-Research/grounding-dino-base" target="_blank" rel="noopener">HF Model</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">SAM 2.1 (Hiera-Small)</span>
+              <span class="ref-meta">Box-prompted pixel segmentation masks (Ravi et al., Meta FAIR)</span>
+              <div class="ref-links">
+                <a href="https://arxiv.org/abs/2408.00714" target="_blank" rel="noopener">arXiv Paper</a>
+                <a href="https://github.com/facebookresearch/sam2" target="_blank" rel="noopener">GitHub</a>
+                <a href="https://huggingface.co/facebook/sam2.1-hiera-small" target="_blank" rel="noopener">HF Model</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">Depth Anything V2 (Metric-Outdoor Base)</span>
+              <span class="ref-meta">Monocular metric depth baseline (Yang et al., NeurIPS 2024)</span>
+              <div class="ref-links">
+                <a href="https://arxiv.org/abs/2406.09414" target="_blank" rel="noopener">arXiv Paper</a>
+                <a href="https://github.com/DepthAnything/Depth-Anything-V2" target="_blank" rel="noopener">GitHub</a>
+                <a href="https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Base-hf" target="_blank" rel="noopener">HF Model</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">RF-DETR (Optional Baseline)</span>
+              <span class="ref-meta">Closed-vocabulary real-time DETR adapter included in codebase</span>
+              <div class="ref-links">
+                <a href="https://github.com/roboflow/rf-detr" target="_blank" rel="noopener">GitHub</a>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Column 2: Datasets & 3D Simulation -->
+        <div class="ref-card">
+          <h3>Datasets &amp; 3D Simulation</h3>
+          <ul class="ref-list">
+            <li class="ref-item">
+              <span class="ref-name">RefCOCO (lmms-lab/RefCOCO)</span>
+              <span class="ref-meta">Natural-image counterfactual referring expressions (Kazemzadeh et al., EMNLP 2014)</span>
+              <div class="ref-links">
+                <a href="https://huggingface.co/datasets/lmms-lab/RefCOCO" target="_blank" rel="noopener">HF Dataset</a>
+                <a href="https://aclanthology.org/D14-1086/" target="_blank" rel="noopener">ACL Paper</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">MuJoCo Physics Engine</span>
+              <span class="ref-meta">Offscreen EGL 3D quarry scenes, metric z-depth &amp; camera intrinsics</span>
+              <div class="ref-links">
+                <a href="https://mujoco.org/" target="_blank" rel="noopener">Website</a>
+                <a href="https://github.com/google-deepmind/mujoco" target="_blank" rel="noopener">GitHub</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">Scale-Invariant &amp; Inverse-Depth Losses</span>
+              <span class="ref-meta">SILog (Eigen et al., NeurIPS 2014) &amp; canonical inverse-depth training (Bochkovskii et al., Depth Pro)</span>
+              <div class="ref-links">
+                <a href="https://arxiv.org/abs/1406.2283" target="_blank" rel="noopener">Eigen et al.</a>
+                <a href="https://arxiv.org/abs/2410.02073" target="_blank" rel="noopener">Depth Pro</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">SciPy &amp; OpenCV</span>
+              <span class="ref-meta">Euclidean distance transform interior-pole bridge &amp; deterministic corruptions</span>
+              <div class="ref-links">
+                <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.distance_transform_edt.html" target="_blank" rel="noopener">SciPy EDT</a>
+                <a href="https://opencv.org/" target="_blank" rel="noopener">OpenCV</a>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Column 3: MLOps, Frameworks & Inspiration -->
+        <div class="ref-card">
+          <h3>Frameworks, MLOps &amp; Design</h3>
+          <ul class="ref-list">
+            <li class="ref-item">
+              <span class="ref-name">Website Layout &amp; Interactive Slider Inspiration</span>
+              <span class="ref-meta">Dark-mode widescreen hero &amp; interactive depth wipe design inspired by Apple&rsquo;s Depth Pro 2 page</span>
+              <div class="ref-links">
+                <a href="https://apple-aiml-research.github.io/ml-depth-pro-2/" target="_blank" rel="noopener">apple-aiml-research.github.io/ml-depth-pro-2</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">PyTorch &amp; Hugging Face Transformers</span>
+              <span class="ref-meta">Model loading, bfloat16 decoder fine-tuning &amp; CUDA timing synchronization</span>
+              <div class="ref-links">
+                <a href="https://pytorch.org/" target="_blank" rel="noopener">PyTorch</a>
+                <a href="https://github.com/huggingface/transformers" target="_blank" rel="noopener">Transformers</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">MLflow, Weights &amp; Biases &amp; Docker</span>
+              <span class="ref-meta">Optional experiment tracking, SQLite UI, CPU/GPU multi-stage containers &amp; GitHub Actions CI</span>
+              <div class="ref-links">
+                <a href="https://mlflow.org/" target="_blank" rel="noopener">MLflow</a>
+                <a href="https://wandb.ai/" target="_blank" rel="noopener">W&amp;B</a>
+                <a href="https://www.docker.com/" target="_blank" rel="noopener">Docker</a>
+              </div>
+            </li>
+            <li class="ref-item">
+              <span class="ref-name">Gradio &amp; Google Colab</span>
+              <span class="ref-meta">Interactive 2-tab demonstrator app &amp; reproducible L4 GPU evaluation notebook</span>
+              <div class="ref-links">
+                <a href="https://www.gradio.app/" target="_blank" rel="noopener">Gradio</a>
+                <a href="https://colab.research.google.com/github/guohere/open_vocab_grounding/blob/master/notebooks/project3_colab_gpu.ipynb" target="_blank" rel="noopener">Colab Notebook</a>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="container">
-      Open-Vocabulary Grounding to 3D &middot; Grounding DINO + SAM 2.1 + Depth Anything V2 + Apple Depth Pro 2 + MuJoCo
+      Open-Vocabulary Grounding to 3D &middot; Grounding DINO + SAM 2.1 + Depth Anything V2 + Apple Depth Pro 2 + MuJoCo &middot; Page layout inspired by <a href="https://apple-aiml-research.github.io/ml-depth-pro-2/" target="_blank" rel="noopener" style="color:var(--text-muted); text-decoration:underline; text-underline-offset:3px;">Apple Depth Pro 2</a>
     </div>
   </footer>
 
